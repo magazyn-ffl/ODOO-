@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Odoo+
 // @namespace    violentmonkey
-// @version      2.231
+// @version      2.233
 // @description  Odoo+
 // @match        https://staging-fluffy.perp.pl:8443/odoo/*
 // @grant        none
@@ -5813,20 +5813,20 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
     }
 
     // podpowiadane miejsce "Przechowuj w": pierwsza (wg kolejno\u015bci z "Le\u017cy w magazynie" / panelu partii)
-    // lokalizacja stanu tego surowca, kt\u00f3r\u0105 wolno wybra\u0107 jako docelow\u0105 (WH/..., BAZ/Zapasy; bez kwarantanny)
-    function mlSuggestDest(m) {
+    // lokalizacja stanu tego surowca, kt\u00f3r\u0105 wolno wybra\u0107 jako docelow\u0105 (tylko WH/..., bez BAZ, NAW i kwarantanny)
+    function mlSuggestDestQuant(m) {
         const qs = mlEnsureQuants(m.productId);
         const list = (qs && (qs.all || qs.list)) || [];
         const ok = list
-            .filter((x) => x.locId && /^(WH\/|BAZ\/Zapasy)/.test(x.loc || '') && !/kwarantann|\(k\)/i.test(x.loc || ''))
+            .filter((x) => x.locId && /^WH\//.test(x.loc || '') && !/kwarantann|\(k\)/i.test(x.loc || ''))
             .sort((a, b) => cmpStock({ loc: a.loc, exp: a.expRaw, lot: a.lot }, { loc: b.loc, exp: b.expRaw, lot: b.lot }, shortLocation));
         return ok[0] || null;
     }
     // przycisk w stylu MAX obok pola "Przechowuj w" (ustawia podpowiadane miejsce jednym klikni\u0119ciem)
     function mlSuggestBtnHtml(m, l, ids) {
-        const q = mlSuggestDest(m);
+        const q = mlSuggestDestQuant(m);
         if (!q || q.locId === l.destId) return '';
-        return `<button type="button" class="o_pro_ml_btn" data-act="destsuggest" ${ids} title="Ustaw: ${mlEsc(mlDestLabel(q.loc))}">AUTO</button>`;
+        return `<button type="button" class="o_pro_ml_btn" data-act="destsuggest" ${ids} title="Ustaw miejsce: ${mlEsc(q.loc)}">${mlEsc(mlSrcLoc(q.loc))}</button>`;
     }
 
     // miejsce \u017ar\u00f3d\u0142owe: z nawa\u017calni skracamy do NAW/<ostatni cz\u0142on>, reszta jak shortLocation
@@ -6807,7 +6807,7 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
             }, 50);
         } else if (act === 'destsuggest' && l) {
             ev.preventDefault();
-            const q = mlSuggestDest(m);
+            const q = mlSuggestDestQuant(m);
             if (q) mlSetDest(m, l, { value: '' }, q.locId);
         } else if (act === 'destopen' && l) {
             const base = mlDestBase(l);

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Odoo+
 // @namespace    violentmonkey
-// @version      2.230
+// @version      2.231
 // @description  Odoo+
 // @match        https://staging-fluffy.perp.pl:8443/odoo/*
 // @grant        none
@@ -1186,7 +1186,7 @@ div.o_pro_ml_pk_row.o_pro_ml_cur { border-color: transparent; background: transp
 .o_pro_lots_wrap.o_pro_lots_open th {
     position: sticky;
     top: 0;
-    background: rgba(18, 18, 20, 0.95);
+    background: #2a2b2f;
 }
 .o_pro_lots_more {
     display: block;
@@ -1203,6 +1203,10 @@ div.o_pro_ml_pk_row.o_pro_ml_cur { border-color: transparent; background: transp
 .o_pro_lots_empty {
     color: #adb5bd;
     padding: 2px 0;
+}
+/* po rozwini\u0119ciu panel jest jednolity (sticky nag\u0142\u00f3wek bez ciemniejszego pasa) */
+.o_pro_lots_panel:has(.o_pro_lots_open) {
+    background: #2a2b2f;
 }
 @media print {
     .o_pro_lots_panel { display: none; }
@@ -1499,6 +1503,9 @@ div[name="move_ids"].o_field_stock_move_one2many.o_pro_dl_wait table.o_list_tabl
 /* "Przechowuj w": domy\u015blna ramka; czerwone migni\u0119cie dopiero po pr\u00f3bie skompletowania bez miejsca */
 .o_pro_dl_sub .o_pro_ml_in.o_pro_dl_flash,
 .o_pro_dl_sub .o_pro_ml_in.o_pro_ml_flash { border-color: #dc3545; box-shadow: 0 0 0 2px rgba(220, 53, 69, .25); }
+
+.o_pro_dl_c.dest { display: flex; gap: 6px; align-items: center; }
+.o_pro_dl_c.dest .o_pro_ml_sel { flex: 1; min-width: 0; }
 
 /* ===== Podgl\u0105d zdj\u0119\u0107 w komentarzach / aktywno\u015bciach ===== */
 a.o_pro_ci { display: block; margin: 6px 0 4px; width: fit-content; max-width: 100%; }
@@ -5805,6 +5812,23 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
         });
     }
 
+    // podpowiadane miejsce "Przechowuj w": pierwsza (wg kolejno\u015bci z "Le\u017cy w magazynie" / panelu partii)
+    // lokalizacja stanu tego surowca, kt\u00f3r\u0105 wolno wybra\u0107 jako docelow\u0105 (WH/..., BAZ/Zapasy; bez kwarantanny)
+    function mlSuggestDest(m) {
+        const qs = mlEnsureQuants(m.productId);
+        const list = (qs && (qs.all || qs.list)) || [];
+        const ok = list
+            .filter((x) => x.locId && /^(WH\/|BAZ\/Zapasy)/.test(x.loc || '') && !/kwarantann|\(k\)/i.test(x.loc || ''))
+            .sort((a, b) => cmpStock({ loc: a.loc, exp: a.expRaw, lot: a.lot }, { loc: b.loc, exp: b.expRaw, lot: b.lot }, shortLocation));
+        return ok[0] || null;
+    }
+    // przycisk w stylu MAX obok pola "Przechowuj w" (ustawia podpowiadane miejsce jednym klikni\u0119ciem)
+    function mlSuggestBtnHtml(m, l, ids) {
+        const q = mlSuggestDest(m);
+        if (!q || q.locId === l.destId) return '';
+        return `<button type="button" class="o_pro_ml_btn" data-act="destsuggest" ${ids} title="Ustaw: ${mlEsc(mlDestLabel(q.loc))}">AUTO</button>`;
+    }
+
     // miejsce \u017ar\u00f3d\u0142owe: z nawa\u017calni skracamy do NAW/<ostatni cz\u0142on>, reszta jak shortLocation
     function mlSrcLoc(name) {
         name = name || '';
@@ -6053,8 +6077,11 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
             dest = `<div class="o_pro_ml_v">${mlEsc(mlDestLabel(l.dest)) || '\u2014'}</div>`;
         } else {
             dest =
+                `<div class="o_pro_ml_row">` +
                 `<button type="button" class="o_pro_ml_in o_pro_ml_sel" data-act="destopen" ${ids}>` +
-                `<span>${mlEsc(mlDestLabel(l.dest)) || 'wybierz miejsce'}</span><i class="fa fa-search" aria-hidden="true"></i></button>`;
+                `<span>${mlEsc(mlDestLabel(l.dest)) || 'wybierz miejsce'}</span><i class="fa fa-search" aria-hidden="true"></i></button>` +
+                mlSuggestBtnHtml(m, l, ids) +
+                `</div>`;
             if (ml.destPicker === l.id) dest += mlDestPanelHtml(m, l);
         }
         if (dest) dest = `<div class="o_pro_ml_f full"><label>Przechowuj w</label>${dest}</div>`;
@@ -6778,6 +6805,10 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
                 const inp = document.querySelector('.o_pro_dl_mdl input[data-act="pkfilter"]');
                 if (inp) inp.focus();
             }, 50);
+        } else if (act === 'destsuggest' && l) {
+            ev.preventDefault();
+            const q = mlSuggestDest(m);
+            if (q) mlSetDest(m, l, { value: '' }, q.locId);
         } else if (act === 'destopen' && l) {
             const base = mlDestBase(l);
             ml.destPicker = l.id;
@@ -7387,7 +7418,8 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
             } else {
                 dest =
                     `<button type="button" class="o_pro_ml_in o_pro_ml_sel${mlDestIsDefault(l) || !l.dest ? ' o_pro_dl_unset' : ''}" data-act="destopen" ${ids}>` +
-                    `<span>${mlEsc(mlDestLabel(l.dest)) || 'wybierz miejsce'}</span><i class="fa fa-search" aria-hidden="true"></i></button>`;
+                    `<span>${mlEsc(mlDestLabel(l.dest)) || 'wybierz miejsce'}</span><i class="fa fa-search" aria-hidden="true"></i></button>` +
+                    mlSuggestBtnHtml(m, l, ids);
                 if (ml.destPicker === l.id) destPanel = mlDestModalHtml(m, l);
             }
         }

@@ -1,11 +1,9 @@
 // ==UserScript==
 // @name         Odoo+
 // @namespace    violentmonkey
-// @version      2.231
+// @version      2.230
 // @description  Odoo+
 // @match        https://staging-fluffy.perp.pl:8443/odoo/*
-// @updateURL    https://raw.githubusercontent.com/TWOJ_LOGIN/odoo-plus/main/odoo-plus.user.js
-// @downloadURL  https://raw.githubusercontent.com/TWOJ_LOGIN/odoo-plus/main/odoo-plus.user.js
 // @grant        none
 // @run-at       document-start
 // ==/UserScript==

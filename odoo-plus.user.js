@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Odoo+
 // @namespace    violentmonkey
-// @version      2.233
+// @version      2.235
 // @description  Odoo+
 // @match        https://staging-fluffy.perp.pl:8443/odoo/*
 // @grant        none
@@ -1506,6 +1506,85 @@ div[name="move_ids"].o_field_stock_move_one2many.o_pro_dl_wait table.o_list_tabl
 
 .o_pro_dl_c.dest { display: flex; gap: 6px; align-items: center; }
 .o_pro_dl_c.dest .o_pro_ml_sel { flex: 1; min-width: 0; }
+
+/* ===== "Przechowuj w": pole z podpowiedziami + okno "Wyszukaj wi\u0119cej\u2026" (telefon i komputer) ===== */
+.o_pro_dd { position: relative; flex: 1 1 0; min-width: 0; }
+.o_pro_dd .o_pro_dd_in { width: 100%; padding-right: 40px; text-overflow: ellipsis; }
+.o_pro_dd .o_pro_dd_in::placeholder { color: #adb5bd; }
+.o_pro_dd_lupa {
+    position: absolute; top: 0; right: 0; bottom: 0; width: 38px; padding: 0; border: 0; background: none;
+    color: #6c757d; cursor: pointer; border-radius: 0 6px 6px 0;
+}
+.o_pro_dd_lupa:hover { color: var(--bs-primary, #714b67); }
+.o_pro_dd_in.o_pro_ml_flash { border-color: #dc3545; box-shadow: 0 0 0 2px rgba(220, 53, 69, .25); }
+
+/* lista podpowiedzi (jak dropdown many2one) */
+.o_pro_dd_menu {
+    position: fixed; z-index: 1085; margin: 0; padding: 4px 0; list-style: none; overflow-y: auto; overscroll-behavior: contain;
+    background: #fff; color: #212529; border: 1px solid rgba(0, 0, 0, .15); border-radius: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+}
+.o_pro_dd_it { padding: 9px 14px; font-size: 14px; line-height: 1.3; cursor: pointer; overflow-wrap: anywhere; }
+.o_pro_dd_it.on, .o_pro_dd_it:hover { background: #f1f3f5; }
+.o_pro_dd_pre { color: #6c757d; }
+.o_pro_dd_hl { color: var(--bs-primary, #714b67); font-weight: 700; }
+.o_pro_dd_moreit { border-top: 1px solid #eef0f2; color: var(--bs-primary, #714b67); font-style: italic; }
+.o_pro_dd_nores { padding: 9px 14px; font-size: 13px; color: #6c757d; }
+
+/* okno wyszukiwania */
+body.o_pro_dd_lock { overflow: hidden; }
+.o_pro_dd_ov {
+    position: fixed; inset: 0; z-index: 1075; display: flex; align-items: flex-start; justify-content: center;
+    padding: 6vh 16px 16px; background: rgba(33, 37, 41, .55); overflow: auto;
+}
+.o_pro_dd_md {
+    display: flex; flex-direction: column; width: 900px; max-width: 100%; max-height: 88vh; background: #fff; color: #212529;
+    border-radius: 6px; box-shadow: 0 12px 40px rgba(0, 0, 0, .3); overflow: hidden;
+}
+.o_pro_dd_mh { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-bottom: 1px solid #dee2e6; }
+.o_pro_dd_mh h4 { margin: 0; font-size: 18px; font-weight: 500; }
+.o_pro_dd_x { flex: none; width: 36px; height: 36px; border: 0; border-radius: 4px; background: none; color: #6c757d; cursor: pointer; }
+.o_pro_dd_x:hover { background: #f1f3f5; color: #212529; }
+.o_pro_dd_mt { display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-bottom: 1px solid #eef0f2; }
+.o_pro_dd_sw { position: relative; flex: 1 1 auto; min-width: 0; }
+.o_pro_dd_sw > i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #6c757d; pointer-events: none; }
+.o_pro_dd_si {
+    width: 100%; box-sizing: border-box; min-height: 42px; padding: 4px 10px 4px 34px; font-size: 16px;
+    border: 1px solid #ced4da; border-radius: 6px; background: #fff; color: #212529;
+}
+.o_pro_dd_si:focus { outline: 2px solid var(--bs-primary, #714b67); outline-offset: -1px; }
+.o_pro_dd_pg { flex: none; display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 14px; }
+.o_pro_dd_pb { width: 36px; height: 36px; border: 1px solid #ced4da; border-radius: 4px; background: #fff; color: #495057; cursor: pointer; }
+.o_pro_dd_pb:disabled { opacity: .4; cursor: default; }
+.o_pro_dd_mb { flex: 1 1 auto; min-height: 120px; overflow: auto; -webkit-overflow-scrolling: touch; }
+.o_pro_dd_tb { width: 100%; border-collapse: collapse; font-size: 14px; }
+.o_pro_dd_tb th {
+    position: sticky; top: 0; z-index: 1; padding: 8px 12px; text-align: left; font-size: 12px; font-weight: 600; color: #6c757d;
+    background: #f8f9fa; border-bottom: 1px solid #dee2e6; white-space: nowrap;
+}
+.o_pro_dd_tb td { padding: 9px 12px; border-bottom: 1px solid #eef0f2; vertical-align: middle; }
+.o_pro_dd_tb tbody tr[data-id] { cursor: pointer; }
+.o_pro_dd_tb tbody tr[data-id]:hover { background: #f1f3f5; }
+.o_pro_dd_tb tbody tr.on { background: #f5eef3; box-shadow: inset 3px 0 0 var(--bs-primary, #714b67); }
+.o_pro_dd_tb td.c1 { overflow-wrap: anywhere; }
+.o_pro_dd_tb .o_pro_dd_sub { display: none; margin-top: 2px; font-size: 11px; color: #6c757d; }
+.o_pro_dd_empty td { padding: 22px; text-align: center; color: #6c757d; }
+.o_pro_dd_tb tbody.o_pro_dd_busy { opacity: .5; }
+.o_pro_dd_mf { display: flex; justify-content: flex-start; padding: 12px 20px; background: #f8f9fa; border-top: 1px solid #dee2e6; }
+.o_pro_dd_cl { min-height: 38px; padding: 0 18px; border: 1px solid var(--bs-primary, #714b67); border-radius: 4px; background: var(--bs-primary, #714b67); color: #fff; font-size: 14px; cursor: pointer; }
+
+/* telefon: okno na ca\u0142y ekran, tabela uproszczona do jednej kolumny (typ i "pusta" pod nazw\u0105) */
+@media (max-width: 767px) {
+    .o_pro_dd_ov { padding: 0; align-items: stretch; }
+    .o_pro_dd_md { width: 100%; max-height: none; height: 100%; border-radius: 0; }
+    .o_pro_dd_mh, .o_pro_dd_mt, .o_pro_dd_mf { padding-left: 12px; padding-right: 12px; }
+    .o_pro_dd_mt { flex-wrap: wrap; }
+    .o_pro_dd_pg { margin-left: auto; }
+    .o_pro_dd_tb th:nth-child(n+2), .o_pro_dd_tb td.c2, .o_pro_dd_tb td.c3, .o_pro_dd_tb td.c4 { display: none; }
+    .o_pro_dd_tb td { padding: 12px; font-size: 15px; }
+    .o_pro_dd_tb .o_pro_dd_sub { display: block; }
+    .o_pro_dd_cl { width: 100%; min-height: 44px; }
+    .o_pro_dd_it { padding: 12px 14px; font-size: 15px; }
+}
 
 /* ===== Podgl\u0105d zdj\u0119\u0107 w komentarzach / aktywno\u015bciach ===== */
 a.o_pro_ci { display: block; margin: 6px 0 4px; width: fit-content; max-width: 100%; }
@@ -6078,8 +6157,7 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
         } else {
             dest =
                 `<div class="o_pro_ml_row">` +
-                `<button type="button" class="o_pro_ml_in o_pro_ml_sel" data-act="destopen" ${ids}>` +
-                `<span>${mlEsc(mlDestLabel(l.dest)) || 'wybierz miejsce'}</span><i class="fa fa-search" aria-hidden="true"></i></button>` +
+                ddComboHtml(l, ids, mlDestIsDefault(l) || !l.dest) +
                 mlSuggestBtnHtml(m, l, ids) +
                 `</div>`;
             if (ml.destPicker === l.id) dest += mlDestPanelHtml(m, l);
@@ -6419,8 +6497,8 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
         }
         setTimeout(() => {
             const sel = desk
-                ? `.o_pro_dl_sub[data-mv="${m.id}"] [data-act="destopen"]`
-                : `.o_pro_ml_item[data-mv="${m.id}"] [data-act="destopen"]`;
+                ? `.o_pro_dl_sub[data-mv="${m.id}"] [data-act="destcombo"]`
+                : `.o_pro_ml_item[data-mv="${m.id}"] [data-act="destcombo"]`;
             const all = [...document.querySelectorAll(sel)];
             const bad = all.filter((b) => b.classList.contains('o_pro_dl_unset'));
             (bad.length ? bad : all).forEach((b) => {
@@ -6530,9 +6608,9 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
         return (mlHideQuarDest() ? 'nq:' : '') + name;
     }
 
-    async function mlSearchLoc(name, limit, exact) {
-        const my = ml;
-        // tylko lokacje WH/... oraz BAZ/Zapasy...
+    // domena listy miejsc "Przechowuj w" (wsp\u00f3lna dla podpowiedzi, okna "Wyszukaj wi\u0119cej" i wyszukiwania dok\u0142adnego)
+    function mlLocDomain(name, exact) {
+        // tylko lokacje WH/... oraz BAZ/Zapasy... (\u017ceby dopu\u015bci\u0107 wszystkie wewn\u0119trzne - usu\u0144 t\u0119 lini\u0119 i zostaw tylko usage = internal)
         const dom = [['usage', '=', 'internal'], '|', ['complete_name', '=ilike', 'WH/%'], ['complete_name', '=ilike', 'BAZ/Zapasy%']];
         // transfer z nawa\u017calni: nie podpowiadamy lokalizacji w kwarantannie
         if (mlHideQuarDest()) dom.push(['complete_name', 'not ilike', 'kwarantanna']);
@@ -6540,10 +6618,53 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
             if (name) dom.push(['complete_name', 'ilike', name]);
         } else {
             // s\u0142owa z "-" / "!" na pocz\u0105tku wykluczaj\u0105 miejsca z tym fragmentem nazwy
-            const { pos, neg } = mlTerms(name);
-            pos.forEach((t) => dom.push(['complete_name', 'ilike', t]));
+            const { pos, neg } = mlLocTerms(name);
+            pos.forEach((alts) => {
+                for (let i = 1; i < alts.length; i++) dom.push('|'); // alternatywy jednego s\u0142owa \u0142\u0105czone OR
+                alts.forEach((a) => dom.push(['complete_name', 'ilike', a]));
+            });
             neg.forEach((t) => dom.push(['complete_name', 'not ilike', t]));
         }
+        return dom;
+    }
+
+    // Numery miejsc: "1102" i "1 10 2" znajduj\u0105 "1-10-2".
+    // - kilka liczb po spacji ("1 10 2") = jedno s\u0142owo "1-10-2" (albo "1.10.2" - daty nawa\u017calni typu 13.11.2026),
+    // - jedna d\u0142u\u017csza liczba ("1102") = wszystkie mo\u017cliwe podzia\u0142y my\u015blnikami (1102, 1-102, 11-02, 1-10-2, 1-1-0-2 ...).
+    // Zwraca { pos: [[alternatywy s\u0142owa], ...], neg: [s\u0142owa wykluczaj\u0105ce] }.
+    function mlDigitSplits(d) {
+        if (d.length < 3 || d.length > 7) return [d];
+        const out = [];
+        for (let mask = 0; mask < 1 << (d.length - 1); mask++) {
+            let s = d[0];
+            for (let i = 1; i < d.length; i++) s += (mask & (1 << (i - 1)) ? '-' : '') + d[i];
+            out.push(s);
+        }
+        return out;
+    }
+    function mlLocTerms(q) {
+        const { pos, neg } = mlTerms(q);
+        const out = [];
+        let run = [];
+        const flush = () => {
+            if (run.length > 1) out.push([run.join('-'), run.join('.')]);
+            else if (run.length === 1) out.push(mlDigitSplits(run[0]));
+            run = [];
+        };
+        pos.forEach((t) => {
+            if (/^\d+$/.test(t)) run.push(t);
+            else {
+                flush();
+                out.push([t]);
+            }
+        });
+        flush();
+        return { pos: out, neg };
+    }
+
+    async function mlSearchLoc(name, limit, exact) {
+        const my = ml;
+        const dom = mlLocDomain(name, exact);
         const res = await mlWithTimeout(
             rpcSearchRead('stock.location', dom, ['complete_name'], { limit: limit || 20, order: 'complete_name' }),
             12000
@@ -7417,8 +7538,7 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
                 dest = `<div class="o_pro_ml_v">${mlEsc(mlDestLabel(l.dest)) || '\u2014'}</div>`;
             } else {
                 dest =
-                    `<button type="button" class="o_pro_ml_in o_pro_ml_sel${mlDestIsDefault(l) || !l.dest ? ' o_pro_dl_unset' : ''}" data-act="destopen" ${ids}>` +
-                    `<span>${mlEsc(mlDestLabel(l.dest)) || 'wybierz miejsce'}</span><i class="fa fa-search" aria-hidden="true"></i></button>` +
+                    ddComboHtml(l, ids, mlDestIsDefault(l) || !l.dest) +
                     mlSuggestBtnHtml(m, l, ids);
                 if (ml.destPicker === l.id) destPanel = mlDestModalHtml(m, l);
             }
@@ -7846,6 +7966,512 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
             return;
         }
         dlBlockCell(ev);
+    }
+
+    // ---- "Przechowuj w": pole z podpowiedziami jak many2one w Odoo + okno "Wyszukaj wi\u0119cej\u2026" ----
+    // Telefon i komputer: wpisujesz fragment -> lista podpowiedzi (szary pocz\u0105tek \u015bcie\u017cki, wyr\u00f3\u017cniony szukany fragment),
+    // ostatnia pozycja "Wyszukaj wi\u0119cej\u2026" (albo lupa przy polu) otwiera okno z tabel\u0105 miejsc, wyszukiwark\u0105 i stronicowaniem.
+    // Lista i okno s\u0105 doczepione do <body> (poza list\u0105 pozycji, kt\u00f3ra si\u0119 przerysowuje) i obs\u0142ugiwane zdarzeniami na window
+    // w fazie przechwytywania - dzi\u0119ki temu dzia\u0142aj\u0105 tak samo w widoku mobilnym i w tabeli na komputerze.
+    const DD_MENU_LIMIT = 8;
+    const DD_PAGE = 80;
+    const DD_USAGE = {
+        supplier: 'Dostawca',
+        view: 'Wirtualne',
+        internal: 'Wewn\u0119trzne',
+        customer: 'Klient',
+        inventory: 'Straty inwentaryzacyjne',
+        production: 'Produkcja',
+        transit: 'Tranzyt',
+    };
+    const ddMenu = { el: null, input: null, rows: [], act: 0, seq: 0, timer: 0, q: '', loading: false, err: '' };
+    let ddModal = null;
+
+    function ddComboHtml(l, ids, unset) {
+        const label = mlDestLabel(l.dest);
+        return (
+            `<div class="o_pro_dd">` +
+            `<input type="text" class="o_pro_ml_in o_pro_dd_in${unset ? ' o_pro_dl_unset' : ''}" data-act="destcombo" ${ids}` +
+            ` value="${mlEsc(label)}" data-cur="${mlEsc(label)}" placeholder="wybierz miejsce" autocomplete="off" autocapitalize="none"` +
+            ` autocorrect="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false">` +
+            `<button type="button" class="o_pro_dd_lupa" data-act="destmore" ${ids} aria-label="Wyszukaj wi\u0119cej" title="Wyszukaj wi\u0119cej\u2026">` +
+            `<i class="fa fa-search" aria-hidden="true"></i></button></div>`
+        );
+    }
+
+    // wyr\u00f3\u017cnienie szukanych s\u0142\u00f3w (bez rozr\u00f3\u017cniania wielko\u015bci liter)
+    function ddHl(str, terms) {
+        str = String(str || '');
+        const low = str.toLowerCase();
+        const mark = new Array(str.length).fill(false);
+        terms.forEach((t) => {
+            if (!t) return;
+            let i = low.indexOf(t);
+            while (i >= 0) {
+                for (let k = i; k < i + t.length; k++) mark[k] = true;
+                i = low.indexOf(t, i + t.length);
+            }
+        });
+        let out = '';
+        let open = false;
+        for (let k = 0; k < str.length; k++) {
+            if (mark[k] && !open) { out += '<span class="o_pro_dd_hl">'; open = true; }
+            else if (!mark[k] && open) { out += '</span>'; open = false; }
+            out += mlEsc(str[k]);
+        }
+        return out + (open ? '</span>' : '');
+    }
+
+    // "WH/Zapasy/S/" (szare) + "S-3-3-3" (zwyk\u0142e), szukany fragment wyr\u00f3\u017cniony
+    function ddNameHtml(name, q) {
+        const terms = [].concat(...mlLocTerms(q).pos);
+        const i = String(name).lastIndexOf('/');
+        const pre = name.slice(0, i + 1);
+        const last = name.slice(i + 1);
+        return (pre ? `<span class="o_pro_dd_pre">${ddHl(pre, terms)}</span>` : '') + ddHl(last, terms);
+    }
+
+    // ---- lista podpowiedzi ----
+    function ddCtx(input) {
+        const { m, l } = mlFind(input);
+        return { my: ml, m, l };
+    }
+
+    function ddClose(revert) {
+        clearTimeout(ddMenu.timer);
+        ddMenu.seq++;
+        if (ddMenu.el) ddMenu.el.remove();
+        const inp = ddMenu.input;
+        if (inp) {
+            inp.setAttribute('aria-expanded', 'false');
+            if (revert && inp.isConnected && inp.dataset.cur != null) inp.value = inp.dataset.cur;
+        }
+        ddMenu.el = null;
+        ddMenu.input = null;
+        ddMenu.rows = [];
+    }
+
+    function ddPlace() {
+        const inp = ddMenu.input;
+        const el = ddMenu.el;
+        if (!inp || !el) return;
+        if (!inp.isConnected) { ddClose(); return; }
+        const r = inp.getBoundingClientRect();
+        const vv = window.visualViewport;
+        const vTop = vv ? vv.offsetTop : 0;
+        const vBottom = vTop + (vv ? vv.height : window.innerHeight);
+        const below = vBottom - r.bottom - 8;
+        const above = r.top - vTop - 8;
+        const w = Math.min(Math.max(r.width, 300), window.innerWidth - 8);
+        const left = Math.max(4, Math.min(r.left, window.innerWidth - w - 4));
+        el.style.width = w + 'px';
+        el.style.left = left + 'px';
+        if (below >= 220 || below >= above) {
+            el.style.top = r.bottom + 2 + 'px';
+            el.style.bottom = 'auto';
+            el.style.maxHeight = Math.max(120, below) + 'px';
+        } else {
+            el.style.top = 'auto';
+            el.style.bottom = window.innerHeight - r.top + 2 + 'px';
+            el.style.maxHeight = Math.max(120, above) + 'px';
+        }
+    }
+
+    function ddMenuPaint() {
+        const el = ddMenu.el;
+        if (!el) return;
+        const rows = ddMenu.rows;
+        let h = '';
+        rows.forEach((r, i) => {
+            h += `<li class="o_pro_dd_it${i === ddMenu.act ? ' on' : ''}" role="option" data-i="${i}">${ddNameHtml(r[1], ddMenu.q)}</li>`;
+        });
+        if (ddMenu.loading && !rows.length) h += '<li class="o_pro_dd_nores">\u0141adowanie\u2026</li>';
+        else if (ddMenu.err) h += `<li class="o_pro_dd_nores">B\u0142\u0105d: ${mlEsc(ddMenu.err)}</li>`;
+        else if (!rows.length) h += '<li class="o_pro_dd_nores">Brak wynik\u00f3w</li>';
+        h += `<li class="o_pro_dd_it o_pro_dd_moreit${ddMenu.act === rows.length ? ' on' : ''}" role="option" data-i="${rows.length}" data-more="1">Wyszukaj wi\u0119cej\u2026</li>`;
+        el.innerHTML = h;
+        ddPlace();
+    }
+
+    function ddMenuOpen(input) {
+        if (ddMenu.input === input && ddMenu.el) return;
+        ddClose();
+        const el = document.createElement('ul');
+        el.className = 'o_pro_dd_menu';
+        el.setAttribute('role', 'listbox');
+        // mousedown na li\u015bcie nie mo\u017ce zabra\u0107 fokusu polu (inaczej lista zniknie przed klikni\u0119ciem)
+        el.addEventListener('mousedown', (ev) => ev.preventDefault());
+        el.addEventListener('click', ddMenuClick);
+        document.body.appendChild(el);
+        ddMenu.el = el;
+        ddMenu.input = input;
+        ddMenu.rows = [];
+        ddMenu.act = 0;
+        ddMenu.q = '';
+        input.setAttribute('aria-expanded', 'true');
+    }
+
+    function ddMenuClick(ev) {
+        const it = ev.target.closest && ev.target.closest('.o_pro_dd_it');
+        if (!it) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        ddChoose(+it.dataset.i);
+    }
+
+    function ddChoose(i) {
+        const input = ddMenu.input;
+        if (!input) return;
+        if (i >= ddMenu.rows.length) {
+            ddOpenModal(input, ddTyped(input));
+            return;
+        }
+        const r = ddMenu.rows[i];
+        if (r) ddPick(input, r[0], r[1]);
+    }
+
+    // tekst wpisany przez u\u017cytkownika (pusty, gdy w polu jest tylko obecna warto\u015b\u0107)
+    function ddTyped(input) {
+        return input.value.trim() === String(input.dataset.cur || '').trim() ? '' : input.value.trim();
+    }
+
+    // zapytanie startowe po wej\u015bciu w pole: miejsca z tej samej ga\u0142\u0119zi co obecne
+    function ddBaseQuery(l) {
+        if (!l) return '';
+        return mlDestIsDefault(l) || !l.dest ? String(l.dest || '') : mlDestBase(l);
+    }
+
+    function ddSearch(input, q, immediate) {
+        if (ddMenu.input !== input) ddMenuOpen(input);
+        clearTimeout(ddMenu.timer);
+        const seq = ++ddMenu.seq;
+        const my = ml;
+        const run = async () => {
+            ddMenu.q = q;
+            const cached = mlDestCache.get(mlDestKey(q));
+            if (cached) {
+                ddMenu.rows = cached.slice(0, DD_MENU_LIMIT);
+                ddMenu.err = '';
+                ddMenu.loading = false;
+                ddMenu.act = 0;
+                ddMenuPaint();
+                if (ddMenu.rows.length >= DD_MENU_LIMIT || cached.length < 30) return; // lista kompletna - bez zapytania
+            } else {
+                ddMenu.loading = true;
+                ddMenuPaint();
+            }
+            try {
+                const rows = await mlSearchLoc(q, DD_MENU_LIMIT);
+                if (ml !== my || ddMenu.seq !== seq || ddMenu.input !== input) return;
+                ddMenu.rows = rows;
+                ddMenu.err = '';
+            } catch (e) {
+                if (ddMenu.seq !== seq || ddMenu.input !== input) return;
+                console.warn('[Odoo Pro] "Przechowuj w": podpowiedzi nieudane', e);
+                ddMenu.err = (e && e.message) || 'b\u0142\u0105d';
+                ddMenu.rows = [];
+            }
+            ddMenu.loading = false;
+            ddMenu.act = 0;
+            ddMenuPaint();
+        };
+        if (immediate) run();
+        else ddMenu.timer = setTimeout(run, 200);
+    }
+
+    // wyb\u00f3r miejsca (z listy podpowiedzi albo z okna)
+    function ddPick(input, locId, name) {
+        const mv = +(input && input.dataset.mv);
+        const ln = +(input && input.dataset.ln);
+        const my = ml;
+        ddCloseModal();
+        ddClose();
+        if (input && input.isConnected) {
+            input.value = mlDestLabel(name);
+            input.dataset.cur = input.value;
+            input.blur(); // fokus w polu wstrzymuje przerysowanie wiersza
+        }
+        const m = my && my.moves.find((x) => x.id === mv);
+        const l = m && m.lines.find((x) => x.id === ln);
+        if (!l || l.destId === locId) return;
+        mlSetDest(m, l, { value: name }, locId);
+    }
+
+    // ---- okno "Wyszukaj wi\u0119cej\u2026" ----
+    function ddCloseModal() {
+        if (!ddModal) return;
+        clearTimeout(ddModal.timer);
+        ddModal.seq++;
+        ddModal.el.remove();
+        document.body.classList.remove('o_pro_dd_lock');
+        ddModal = null;
+    }
+
+    function ddOpenModal(input, q) {
+        ddClose();
+        ddCloseModal();
+        const st = {
+            input,
+            mv: +input.dataset.mv,
+            ln: +input.dataset.ln,
+            my: ml,
+            q: q || '',
+            page: 0,
+            total: null,
+            totalQ: null,
+            rows: [],
+            seq: 0,
+            timer: 0,
+            basic: false,
+            el: null,
+        };
+        const { l } = ddCtx(input);
+        st.curId = l ? l.destId : null;
+        const ov = document.createElement('div');
+        ov.className = 'o_pro_dd_ov';
+        ov.innerHTML =
+            `<div class="o_pro_dd_md" role="dialog" aria-modal="true" aria-label="Szukaj: Lokacja docelowa">` +
+            `<div class="o_pro_dd_mh"><h4>Szukaj: Lokacja docelowa</h4>` +
+            `<button type="button" class="o_pro_dd_x" data-dd="close" aria-label="Zamknij"><i class="fa fa-times" aria-hidden="true"></i></button></div>` +
+            `<div class="o_pro_dd_mt"><div class="o_pro_dd_sw"><i class="fa fa-search" aria-hidden="true"></i>` +
+            `<input type="search" class="o_pro_dd_si" placeholder="Szukaj\u2026 (-s\u0142owo wyklucza)" autocomplete="off" enterkeyhint="search" value="${mlEsc(st.q)}"></div>` +
+            `<div class="o_pro_dd_pg"><span class="o_pro_dd_pgc"></span>` +
+            `<button type="button" class="o_pro_dd_pb" data-dd="prev" aria-label="Wstecz"><i class="fa fa-chevron-left" aria-hidden="true"></i></button>` +
+            `<button type="button" class="o_pro_dd_pb" data-dd="next" aria-label="Dalej"><i class="fa fa-chevron-right" aria-hidden="true"></i></button></div></div>` +
+            `<div class="o_pro_dd_mb"><table class="o_pro_dd_tb"><thead><tr><th>Miejsce</th><th>Typ lokacji</th><th>Jest pusta</th><th>Kategoria przechowywania</th></tr></thead>` +
+            `<tbody></tbody></table></div>` +
+            `<div class="o_pro_dd_mf"><button type="button" class="o_pro_dd_cl" data-dd="close">Zamknij</button></div></div>`;
+        st.el = ov;
+        document.body.appendChild(ov);
+        document.body.classList.add('o_pro_dd_lock');
+        ddModal = st;
+        ov.addEventListener('click', (ev) => {
+            if (ev.target === ov) { ddCloseModal(); return; }
+            const b = ev.target.closest && ev.target.closest('[data-dd]');
+            if (b) {
+                const a = b.dataset.dd;
+                if (a === 'close') ddCloseModal();
+                else if (a === 'prev' && st.page > 0) { st.page--; ddModalLoad(st); }
+                else if (a === 'next' && (st.page + 1) * DD_PAGE < (st.total || 0)) { st.page++; ddModalLoad(st); }
+                return;
+            }
+            const tr = ev.target.closest && ev.target.closest('tr[data-id]');
+            if (tr) ddPick(st.input, +tr.dataset.id, tr.dataset.nm);
+        });
+        const si = ov.querySelector('.o_pro_dd_si');
+        si.addEventListener('input', () => {
+            clearTimeout(st.timer);
+            st.timer = setTimeout(() => {
+                st.q = si.value.trim();
+                st.page = 0;
+                ddModalLoad(st);
+            }, 250);
+        });
+        si.addEventListener('keydown', (ev) => {
+            if (ev.key !== 'Enter' || ev.isComposing) return;
+            ev.preventDefault();
+            ev.stopPropagation();
+            clearTimeout(st.timer);
+            const q = si.value.trim();
+            if (q !== st.q) {
+                st.q = q;
+                st.page = 0;
+                ddModalLoad(st).then(() => {
+                    if (ddModal === st && st.rows.length === 1) ddPick(st.input, st.rows[0].id, st.rows[0].complete_name);
+                });
+            } else if (st.rows.length) {
+                ddPick(st.input, st.rows[0].id, st.rows[0].complete_name);
+            }
+        });
+        ddModalLoad(st);
+        setTimeout(() => {
+            if (ddModal === st) si.focus();
+        }, 30);
+    }
+
+    async function ddModalLoad(st) {
+        const seq = ++st.seq;
+        const el = st.el;
+        const tb = el.querySelector('tbody');
+        const pgc = el.querySelector('.o_pro_dd_pgc');
+        tb.classList.add('o_pro_dd_busy');
+        try {
+            const dom = mlLocDomain(st.q);
+            const fields = st.basic ? ['complete_name', 'usage'] : ['complete_name', 'usage', 'is_empty', 'storage_category_id'];
+            const needCount = st.total === null || st.totalQ !== st.q;
+            const readP = mlWithTimeout(
+                rpcSearchRead('stock.location', dom, fields, { limit: DD_PAGE, offset: st.page * DD_PAGE, order: 'complete_name' }),
+                15000
+            );
+            const cntP = needCount ? mlWithTimeout(rpcCall('stock.location', 'search_count', [dom]), 15000) : Promise.resolve(st.total);
+            cntP.catch(() => {});
+            let rows;
+            try {
+                rows = await readP;
+            } catch (e) {
+                if (st.basic) throw e;
+                st.basic = true; // brak p\u00f3l is_empty / storage_category_id w tej wersji - pokazujemy sam\u0105 nazw\u0119 i typ
+                return ddModalLoad(st);
+            }
+            const total = await cntP;
+            if (ddModal !== st || st.seq !== seq) return;
+            st.rows = rows;
+            st.total = total;
+            st.totalQ = st.q;
+            tb.innerHTML = rows.length
+                ? rows
+                      .map((r) => {
+                          const usage = DD_USAGE[r.usage] || r.usage || '';
+                          const cat = Array.isArray(r.storage_category_id) ? r.storage_category_id[1] : '';
+                          const empty = r.is_empty ? ' checked' : '';
+                          const sub = [usage, r.is_empty ? 'pusta' : ''].filter(Boolean).join(' \u00b7 ');
+                          return (
+                              `<tr data-id="${r.id}" data-nm="${mlEsc(r.complete_name)}"${r.id === st.curId ? ' class="on"' : ''}>` +
+                              `<td class="c1">${ddNameHtml(r.complete_name, st.q)}<small class="o_pro_dd_sub">${mlEsc(sub)}</small></td>` +
+                              `<td class="c2">${mlEsc(usage)}</td>` +
+                              `<td class="c3">${st.basic ? '' : `<input type="checkbox" disabled${empty} aria-label="Jest pusta">`}</td>` +
+                              `<td class="c4">${mlEsc(cat)}</td></tr>`
+                          );
+                      })
+                      .join('')
+                : '<tr class="o_pro_dd_empty"><td colspan="4">Brak wynik\u00f3w</td></tr>';
+            const from = total ? st.page * DD_PAGE + 1 : 0;
+            const to = Math.min(total, (st.page + 1) * DD_PAGE);
+            pgc.textContent = total ? `${from}-${to} / ${total}` : '0';
+            el.querySelector('[data-dd="prev"]').disabled = st.page === 0;
+            el.querySelector('[data-dd="next"]').disabled = to >= total;
+            const body = el.querySelector('.o_pro_dd_mb');
+            if (body) body.scrollTop = 0;
+        } catch (e) {
+            if (ddModal !== st || st.seq !== seq) return;
+            console.warn('[Odoo Pro] "Przechowuj w": okno wyszukiwania nieudane', e);
+            tb.innerHTML = `<tr class="o_pro_dd_empty"><td colspan="4">Nie uda\u0142o si\u0119 pobra\u0107 listy (${mlEsc((e && e.message) || 'b\u0142\u0105d')}). Zamknij okno i spr\u00f3buj ponownie.</td></tr>`;
+        }
+        tb.classList.remove('o_pro_dd_busy');
+    }
+
+    // ---- zdarzenia (window, faza przechwytywania - przed obs\u0142ug\u0105 w li\u015bcie pozycji) ----
+    const ddIsCombo = (t) => !!(t && t.matches && t.matches('input[data-act="destcombo"]'));
+
+    window.addEventListener(
+        'focusin',
+        (ev) => {
+            const t = ev.target;
+            if (!ddIsCombo(t) || !ml) return;
+            setTimeout(() => {
+                if (t.isConnected && t === document.activeElement) t.select();
+            }, 0);
+            if (ddMenu.input === t && ddMenu.el) return;
+            const { l } = ddCtx(t);
+            ddSearch(t, ddBaseQuery(l), true);
+        },
+        true
+    );
+
+    window.addEventListener(
+        'focusout',
+        (ev) => {
+            const t = ev.target;
+            if (!ddIsCombo(t) || ddMenu.input !== t) return;
+            setTimeout(() => {
+                if (ddMenu.input !== t || document.activeElement === t) return;
+                ddClose(!ddModal); // wpisany, niezatwierdzony tekst wraca do obecnego miejsca
+            }, 120);
+        },
+        true
+    );
+
+    window.addEventListener(
+        'input',
+        (ev) => {
+            const t = ev.target;
+            if (!ddIsCombo(t) || !ml) return;
+            ev.stopImmediatePropagation();
+            ddSearch(t, t.value.trim(), false);
+        },
+        true
+    );
+
+    // lupa obok pola nie zabiera fokusu (lista podpowiedzi nie znika przed klikni\u0119ciem)
+    window.addEventListener(
+        'mousedown',
+        (ev) => {
+            if (ev.target && ev.target.closest && ev.target.closest('[data-act="destmore"]')) ev.preventDefault();
+        },
+        true
+    );
+
+    window.addEventListener(
+        'click',
+        (ev) => {
+            const b = ev.target && ev.target.closest && ev.target.closest('[data-act="destmore"]');
+            if (b && ml) {
+                ev.preventDefault();
+                ev.stopImmediatePropagation();
+                const input = b.parentElement && b.parentElement.querySelector('input[data-act="destcombo"]');
+                if (input) ddOpenModal(input, ddTyped(input));
+                return;
+            }
+            // klik poza polem i list\u0105 zamyka podpowiedzi (np. dotkni\u0119cie t\u0142a na telefonie)
+            if (ddMenu.el && !ddIsCombo(ev.target) && !(ev.target.closest && ev.target.closest('.o_pro_dd_menu'))) ddClose(true);
+        },
+        true
+    );
+
+    window.addEventListener(
+        'keydown',
+        (ev) => {
+            if (ddModal && ev.key === 'Escape') {
+                ev.preventDefault();
+                ev.stopImmediatePropagation();
+                ddCloseModal();
+                return;
+            }
+            const t = ev.target;
+            if (!ddIsCombo(t) || ev.isComposing) return;
+            const k = ev.key;
+            if (k === 'ArrowDown' || k === 'ArrowUp') {
+                ev.preventDefault();
+                ev.stopImmediatePropagation();
+                if (!ddMenu.el || ddMenu.input !== t) {
+                    const { l } = ddCtx(t);
+                    ddSearch(t, ddTyped(t) || ddBaseQuery(l), true);
+                    return;
+                }
+                const n = ddMenu.rows.length + 1;
+                ddMenu.act = (ddMenu.act + (k === 'ArrowDown' ? 1 : n - 1)) % n;
+                ddMenuPaint();
+                const on = ddMenu.el.querySelector('.o_pro_dd_it.on');
+                if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
+            } else if (k === 'Enter') {
+                ev.preventDefault();
+                ev.stopImmediatePropagation();
+                if (!ddMenu.el || ddMenu.input !== t) {
+                    const { l } = ddCtx(t);
+                    ddSearch(t, ddTyped(t) || ddBaseQuery(l), true);
+                    return;
+                }
+                if (ddMenu.loading) return;
+                ddChoose(ddMenu.act);
+            } else if (k === 'Escape') {
+                if (!ddMenu.el) return;
+                ev.preventDefault();
+                ev.stopImmediatePropagation();
+                ddClose(true);
+                t.select();
+            } else if (k === 'Tab') {
+                ddClose(true);
+            }
+        },
+        true
+    );
+
+    // lista podpowiedzi \u015bledzi pole przy przewijaniu i zmianie rozmiaru (na telefonie tak\u017ce po pokazaniu klawiatury)
+    window.addEventListener('scroll', () => ddMenu.el && ddPlace(), true);
+    window.addEventListener('resize', () => ddMenu.el && ddPlace());
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', () => ddMenu.el && ddPlace());
+        window.visualViewport.addEventListener('scroll', () => ddMenu.el && ddPlace());
     }
 
     // ---- Lista "Szczegolowe operacje": Akcje -> "Wyczysc paczke docelowa" (dla zaznaczonych wierszy) ----

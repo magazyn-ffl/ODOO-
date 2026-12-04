@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Odoo+
 // @namespace    violentmonkey
-// @version      2.235
+// @version      2.248
 // @description  Odoo+
 // @match        https://staging-fluffy.perp.pl:8443/odoo/*
 // @grant        none
@@ -49,8 +49,16 @@
         return m ? m[3] + m[2] + m[1] : '99999999';
     }
     // a, b: { loc: pe\u0142na nazwa miejsca, exp: data wa\u017cno\u015bci (surowa, "" = brak), lot: numer partii }
+    // partia oznaczona w numerze "(surowiec klienta)" - podpowiadana zawsze na ko\u0144cu i nigdy nie dodawana automatycznie
+    function isCustomerLot(lot) {
+        return /surowiec\s+klienta/i.test(String(lot || ''));
+    }
+
     function cmpStock(a, b, shortFn) {
         const sl = shortFn || ((x) => x);
+        const ca = isCustomerLot(a.lot);
+        const cb = isCustomerLot(b.lot);
+        if (ca !== cb) return ca ? 1 : -1;
         const ra = stockLocRank(a.loc);
         const rb = stockLocRank(b.loc);
         if (ra !== rb) return ra - rb;
@@ -966,15 +974,24 @@ div[name="move_ids"], div[name="move_ids"] > .o_kanban_view { min-width: 0; max-
     border: 1px dashed #adb5bd; border-radius: 8px; cursor: pointer;
 }
 .o_pro_ml_where { margin: 0 0 8px; font-size: 12px; color: #495057; }
-.o_pro_ml_where_hd { padding: 4px 0; font-weight: 600; }
-.o_pro_ml_where_row {
-    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto;
-    gap: 8px; padding: 2px 0; border-top: 1px solid #e9ecef;
+.o_pro_ml_where_hd { padding: 4px 0; font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.o_pro_ml_where_tbl .pl.wh { --k: #198754; --kbg: #e8f5ee; }
+.o_pro_ml_where_tbl .pl.naw { --k: #e67700; --kbg: #fff3e0; }
+.o_pro_ml_where_tbl .pl.baz { --k: #0d6efd; --kbg: #e7f0ff; }
+.o_pro_ml_where_tbl .pl.cust { --k: #6f42c1; --kbg: #f1ebfa; }
+.o_pro_ml_where_tbl .pl.qt { --k: #dc3545; --kbg: #fdecee; }
+.o_pro_ml_where_tbl .pl.ot { --k: #6c757d; --kbg: #f1f3f5; }
+/* jedna siatka dla ca\u0142ej tabeli: kolumna Miejsce zajmuje tylko tyle, ile trzeba, Partia dostaje reszt\u0119 i zawija d\u0142ugie nazwy */
+.o_pro_ml_where_tbl { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content max-content; column-gap: 8px; }
+.o_pro_ml_where_tbl > span { min-width: 0; padding: 3px 0; border-top: 1px solid #e9ecef; }
+.o_pro_ml_where_tbl > .th { color: #6c757d; font-size: 11px; border-top: 0; padding-top: 0; }
+.o_pro_ml_where_tbl .r { text-align: right; }
+.o_pro_ml_where_tbl .nw { white-space: nowrap; }
+.o_pro_ml_where_tbl .lot { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.o_pro_ml_where_tbl .pl {
+    white-space: nowrap; font-weight: 600; color: var(--k);
+    border-left: 3px solid var(--k); padding-left: 6px; background: linear-gradient(90deg, var(--kbg), transparent);
 }
-.o_pro_ml_where_row span { min-width: 0; overflow-wrap: anywhere; }
-.o_pro_ml_where_row span:nth-child(3) { white-space: nowrap; }
-.o_pro_ml_where_row span:last-child { text-align: right; white-space: nowrap; }
-.o_pro_ml_where_th { color: #6c757d; font-size: 11px; border-top: 0; }
 .o_pro_ml_where_exp { color: #dc3545; text-decoration: line-through; }
 .o_pro_ml_where_more {
     width: 100%; margin-top: 4px; min-height: 34px; font-size: 12px; color: #0d6efd; background: transparent;
@@ -1324,6 +1341,156 @@ div.o_pro_ml_pk_row.o_pro_ml_cur { border-color: transparent; background: transp
 }
 .o_field_stock_move_one2many td.o_list_record_remove {
     white-space: nowrap;
+}
+
+/* ===== Wydania / wewn\u0119trzne: Importuj receptury ===== */
+.o_pro_rc_box {
+    width: min(1100px, 96vw);
+}
+.o_pro_rc_load {
+    margin-top: 6px;
+}
+.o_pro_rc_card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+    padding: 6px 8px;
+    border: 1px solid var(--bs-border-color, #dee2e6);
+    border-radius: 6px;
+}
+.o_pro_rc_ct {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+.o_pro_rc_cs {
+    font-size: 12px;
+    font-weight: 400;
+    opacity: 0.7;
+}
+.o_pro_rc_card .o_pro_rc_qty {
+    flex: 0 0 auto;
+    width: 90px;
+    text-align: right;
+}
+.o_pro_rc_x {
+    font-size: 1.3rem;
+    line-height: 1;
+    text-decoration: none;
+}
+.o_pro_rc_box {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.o_pro_rc_box > * {
+    flex: 0 0 auto;
+}
+.o_pro_rc_lh {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+}
+.o_pro_rc_lh[hidden],
+.o_pro_rc_list[hidden] {
+    display: none;
+}
+.o_pro_rc_ltoggle {
+    padding: 2px 4px;
+    font-weight: 600;
+    text-decoration: none;
+    color: inherit;
+}
+.o_pro_rc_list {
+    max-height: 30vh;
+    overflow: auto;
+}
+.o_pro_rc_prev {
+    flex: 1 1 auto !important;
+    min-height: 0;
+    margin-top: 8px;
+    overflow: auto;
+}
+.o_pro_rc_tbl {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 13px;
+}
+.o_pro_rc_tbl th,
+.o_pro_rc_tbl td {
+    padding: 5px 10px;
+    border-bottom: 1px solid var(--bs-border-color, #dee2e6);
+    text-align: left;
+    vertical-align: middle;
+}
+.o_pro_rc_tbl th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--bs-secondary-bg, #f1f3f5);
+    font-weight: 600;
+    white-space: nowrap;
+    vertical-align: bottom;
+}
+.o_pro_rc_tbl th small {
+    display: block;
+    font-size: 11px;
+    font-weight: 400;
+    opacity: 0.65;
+}
+.o_pro_rc_tbl th.n,
+.o_pro_rc_tbl td.n {
+    text-align: right;
+}
+.o_pro_rc_tbl td.n {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.o_pro_rc_tbl tbody tr:nth-child(even) td {
+    background: var(--bs-tertiary-bg, rgba(0, 0, 0, 0.03));
+}
+.o_pro_rc_tbl td.o_pro_rc_code {
+    white-space: nowrap;
+    color: var(--bs-secondary-color, #6c757d);
+}
+.o_pro_rc_tbl .o_pro_rc_out {
+    border-left: 2px solid var(--bs-border-color, #dee2e6);
+    font-weight: 700;
+}
+.o_pro_rc_tbl td.o_pro_rc_out {
+    font-size: 14px;
+}
+.o_pro_rc_dash {
+    opacity: 0.3;
+}
+.o_pro_rc_tbl th.o_pro_rc_notehead,
+.o_pro_rc_tbl td.o_pro_rc_note {
+    padding-left: 18px;
+    border-left: 2px solid var(--bs-border-color, #dee2e6);
+}
+.o_pro_rc_tbl td.o_pro_rc_note {
+    min-width: 160px;
+    max-width: 260px;
+    font-size: 12px;
+}
+.o_pro_rc_sum {
+    margin-top: 8px;
+    font-size: 13px;
+    font-weight: 600;
+}
+.o_pro_rc_warn {
+    font-size: 12px;
+    color: #b45309;
+}
+.o_pro_rc_box .o_pro_imp_msg:empty {
+    display: none;
+}
+.o_pro_rc_box .o_pro_imp_bar {
+    margin-top: 10px;
 }
 
 /* ===== Wydania / wewn\u0119trzne (desktop): pozycje "Skompletuj z" pod wierszem surowca ===== */
@@ -1687,6 +1854,11 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
 /* Przycisk "Import" po lewej stronie pagera; przyciski panelu bez zawijania tekstu */
 .o_inventory_report_list_view .o_cp_pager:has(.o_pro_su_btn) { display: flex; align-items: center; gap: 8px; }
 .o_pro_su_btn { white-space: nowrap; }
+/* Import pojawia si\u0119 razem ze strza\u0142kami pagera (pager ukryty do data-pager-ready) */
+.o_list_view.o_action:not([data-pager-ready]) .o_cp_pager .o_pro_su_btn {
+    opacity: 0 !important;
+    pointer-events: none !important;
+}
 .o_inventory_report_list_view .o_control_panel_main_buttons .btn,
 .o_inventory_report_list_view .o_cp_pager .btn { white-space: nowrap; }
 
@@ -2530,7 +2702,7 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
     const PICKFROM_TTL = 10000;
     const pickFromCache = {
         pickingId: null, fetchedAt: 0, inFlight: false,
-        byProduct: null, moves: null, isIncoming: false, state: '', version: 0,
+        byProduct: null, moves: null, isIncoming: false, code: '', state: '', version: 0,
     };
 
     function getPickingId() {
@@ -2588,6 +2760,7 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
                 }
                 pickFromCache.isIncoming =
                     !!(pickings && pickings[0] && pickings[0].picking_type_code === 'incoming');
+                pickFromCache.code = (pickings && pickings[0] && pickings[0].picking_type_code) || '';
                 pickFromCache.state = (pickings && pickings[0] && pickings[0].state) || '';
                 if (pickFromCache.isIncoming && lines.some((l) => l.move_id)) {
                     // domy\u015blnie nowe partie id\u0105 na kwarantann\u0119 - po zmianie pobieramy dane jeszcze raz
@@ -2632,6 +2805,7 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
                 pickFromCache.byProduct = byProduct;
                 pickFromCache.isIncoming =
                     !!(pickings && pickings[0] && pickings[0].picking_type_code === 'incoming');
+                pickFromCache.code = (pickings && pickings[0] && pickings[0].picking_type_code) || '';
                 // kolejno\u015b\u0107 jak w widoku (stock.move: sequence, id)
                 pickFromCache.moves = moves
                     .filter((m) => m.product_id)
@@ -2704,6 +2878,7 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
                 pickFromCache.byProduct = null;
                 pickFromCache.moves = null;
                 pickFromCache.isIncoming = false;
+                pickFromCache.code = '';
             }
             fetchPickFrom(pickingId);
         }
@@ -2711,6 +2886,7 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
         renderReceiptColumns();
         renderQuarLocks();
         renderMoveTotals();
+        scanRecipeImport();
     }
 
     // Kolumny ukryte w CSS (musi si\u0119 zgadza\u0107 z regu\u0142ami display:none wy\u017cej)
@@ -4525,6 +4701,521 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
         });
     }
 
+    // ---- Wydania / wewn\u0119trzne: "Importuj receptury" (link obok "Dodaj produkt" / "Przenie\u015b paczk\u0119" pod tabel\u0105 ruch\u00f3w) ----
+    // Wklejone z Excela receptury (nag\u0142\u00f3wek: PRODUKT | INDEKS | SUROWIEC | ... [mg] | ... [g] | ... [kg]; produkt w pierwszej
+    // kom\u00f3rce mo\u017ce mie\u0107 2 linie "PROD200\nNazwa" w cudzys\u0142owie) + ilo\u015b\u0107 produktu w kg dla ka\u017cdej receptury.
+    // Mo\u017cna wklei\u0107 kilka receptur naraz (ka\u017cda zaczyna si\u0119 w\u0142asnym nag\u0142\u00f3wkiem) i wkleja\u0107 kolejne.
+    // Ilo\u015b\u0107 surowca na 1 kg produktu bierzemy z kolumny [g] (dok\u0142adniejsza ni\u017c [kg]); wiersze bez indeksu (RAZEM, Sprawdzenie...) pomijamy.
+    // Surowce bazowe (RC_BASE) pomijamy - rozpoznawane po indeksie LUB po nazwie (w recepturach zdarzaj\u0105 si\u0119 \u017ale wpisane indeksy).
+    // Sumujemy surowce ze wszystkich receptur, dodajemy naddatek 10% i min. 100 g na surowiec, zaokr\u0105glamy w g\u00f3r\u0119 do 0,01 kg
+    // i dodajemy jako nowe pozycje (stock.move) do otwartego transferu. Najpierw podgl\u0105d (nic nie zapisuje), potem zapis.
+    const RC_OVERAGE = 0.1; // naddatek 10%
+    const RC_MIN_KG = 0.1; // min. 100 g na surowiec
+    const RC_BASE = [
+        ['1.1-0001', 'PALASURANCE D75-50 DRY PLUS'],
+        ['1.1-0002', 'KWAS SORBOWY'],
+        ['1.1-0003', 'PLAZMA WO\u0141OWA'],
+        ['1.1-0004', 'DRO\u017bD\u017bE BROWARNICZE'],
+        ['1.1-0005', 'SKROBIA ZIEMNIACZANA'],
+        ['1.1-0006', 'P\u0141ATKI ZIEMNIACZANE'],
+        ['1.1-0007', 'WYT\u0141OK JAB\u0141KOWY'],
+        ['1.1-0008', 'SKROBIA TAPIOKOWA'],
+        ['1.1-0009', 'LECYTYNA S\u0141ONECZNIKOWA (W PROSZKU)'],
+        ['1.1-0011', 'MAKUCH SIEMI\u0118 LNIANE'],
+        ['1.2-0001', 'PRZECIWUTLENIACZ / PARAMEGA / LOXIDAN'],
+        ['1.2-0002', 'GLICERYNA'],
+        ['1.2-0003', 'OLEJ KOKOSOWY'],
+        ['1.2-0004', 'OLEJ Z \u0141OSOSIA'],
+    ];
+    const rcNorm = (s) => String(s || '').replace(/\s+/g, ' ').trim().toLocaleUpperCase('pl');
+    const RC_BASE_CODES = new Set(RC_BASE.map((x) => x[0].toLowerCase()));
+    const RC_BASE_NAMES = new Set(RC_BASE.map((x) => rcNorm(x[1])));
+    let rcBusy = false;
+
+    const rcEsc = (s) =>
+        String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const rcFmt = (n, d) => Number(n).toFixed(d).replace('.', ',');
+
+    // kod receptury do nag\u0142\u00f3wka tabeli: "PROD200 \u00b7 Balto ..." -> "PROD200"; bez kodu - ca\u0142a nazwa
+    function rcShort(title, i) {
+        const m = /^\s*(PROD\d+)/i.exec(title || '');
+        return m ? m[1].toUpperCase() : title || 'Receptura ' + (i + 1);
+    }
+
+    function rcNum(s) {
+        const t = String(s == null ? '' : s).replace(/[\s\u00a0]/g, '').replace(',', '.');
+        return /^\d+(\.\d+)?$/.test(t) ? parseFloat(t) : NaN;
+    }
+
+    // Wynik dla jednego surowca: suma z receptur + 10%, min. 100 g, w g\u00f3r\u0119 do 0,01 kg
+    function rcAmount(kg) {
+        const x = Math.max(kg * (1 + RC_OVERAGE), RC_MIN_KG);
+        return +(Math.ceil(+(x * 100).toFixed(6)) / 100).toFixed(2);
+    }
+
+    // TSV z kom\u00f3rkami w cudzys\u0142owie (wielolinijkowa kom\u00f3rka "PRODUKT" z Excela / Arkuszy)
+    function rcParseTsv(text) {
+        const s = String(text || '').replace(/\r\n?/g, '\n');
+        const rows = [];
+        let row = [];
+        let cur = '';
+        let q = false;
+        for (let i = 0; i < s.length; i++) {
+            const c = s[i];
+            if (q) {
+                if (c === '"') {
+                    if (s[i + 1] === '"') {
+                        cur += '"';
+                        i++;
+                    } else q = false;
+                } else cur += c;
+            } else if (c === '"' && cur === '') q = true;
+            else if (c === '\t') {
+                row.push(cur);
+                cur = '';
+            } else if (c === '\n') {
+                row.push(cur);
+                rows.push(row);
+                row = [];
+                cur = '';
+            } else cur += c;
+        }
+        row.push(cur);
+        rows.push(row);
+        return rows;
+    }
+
+    // -> { recipes: [{ title, lines: [{code,name,kg}], base: [{code,name,note}], warns: [], qty: '' }], errors: [] }
+    function rcParse(text) {
+        const rows = rcParseTsv(text).map((r) => r.map((x) => x.trim()));
+        const recipes = [];
+        const errors = [];
+        let cur = null;
+        let hdr = null;
+        rows.forEach((c, ri) => {
+            if (c.every((x) => !x)) return;
+            if (/^produkt$/i.test(c[0]) && /^indeks$/i.test(c[1] || '')) {
+                const gi = c.findIndex((x) => /\[g\]/i.test(x));
+                const ki = c.findIndex((x) => /\[kg\]/i.test(x));
+                const si = c.findIndex((x) => /^surowiec$/i.test(x));
+                hdr = { name: si >= 0 ? si : 2, perKg: gi >= 0 ? gi : ki, g: gi >= 0 };
+                if (hdr.perKg < 0) {
+                    errors.push(`Wiersz ${ri + 1}: w nag\u0142\u00f3wku brak kolumny "ILO\u015a\u0106 NA 1 KILOGRAM [g]"`);
+                    hdr = null;
+                    cur = null;
+                    return;
+                }
+                cur = { title: '', lines: [], base: [], warns: [], qty: '', sum: 0 };
+                recipes.push(cur);
+                return;
+            }
+            if (!cur || !hdr) return; // wiersze przed pierwszym nag\u0142\u00f3wkiem
+            if (c[0] && !cur.title) cur.title = c[0].replace(/\s*\n\s*/g, ' \u00b7 ');
+            const code = c[1] || '';
+            const name = c[hdr.name] || '';
+            const raw = c[hdr.perKg];
+            if (!/^\d+\.\d+-\d+$/.test(code)) {
+                if (name && !/^(razem|sprawdzenie)/i.test(name) && rcNum(raw) > 0) {
+                    errors.push(`Wiersz ${ri + 1}: surowiec "${name}" bez indeksu (${cur.title || 'receptura'})`);
+                }
+                return;
+            }
+            const v = rcNum(raw);
+            if (isNaN(v)) {
+                errors.push(`Wiersz ${ri + 1}: b\u0142\u0119dna ilo\u015b\u0107 "${raw}" dla ${code} ${name}`);
+                return;
+            }
+            const kg = hdr.g ? v / 1000 : v;
+            cur.sum += kg;
+            if (!(kg > 0)) return;
+            const byCode = RC_BASE_CODES.has(code.toLowerCase());
+            const byName = RC_BASE_NAMES.has(rcNorm(name));
+            if (byCode || byName) {
+                const note = byCode && byName ? '' : byCode ? 'wg indeksu (nazwa inna)' : 'wg nazwy (indeks nie zgadza si\u0119: ' + code + ')';
+                cur.base.push({ code, name, note });
+            } else cur.lines.push({ code, name, kg });
+        });
+        if (!recipes.length && !errors.length) {
+            errors.push('Nie rozpoznano receptury - wklej tabel\u0119 razem z nag\u0142\u00f3wkiem (PRODUKT / INDEKS / SUROWIEC ...)');
+        }
+        recipes.forEach((r) => {
+            const t = r.title || 'receptura';
+            if (!r.lines.length) errors.push(`${t}: brak surowc\u00f3w poza bazowymi`);
+            if (Math.abs(r.sum - 1) > 0.005) {
+                r.warns.push(`suma sk\u0142adnik\u00f3w = ${rcFmt(r.sum, 3)} kg na 1 kg produktu (powinno by\u0107 1) - sprawd\u017a, czy wklejono ca\u0142\u0105 tabel\u0119`);
+            }
+            r.base.filter((b) => b.note).forEach((b) => r.warns.push(`surowiec bazowy ${b.name}: pomini\u0119ty ${b.note}`));
+        });
+        return { recipes, errors };
+    }
+
+    // Suma surowc\u00f3w z receptur o wpisanych ilo\u015bciach -> [{ code, name, kg, from: [tytu\u0142y] }]
+    function rcAggregate(recipes) {
+        const errors = [];
+        const map = new Map();
+        recipes.forEach((r, i) => {
+            const q = rcNum(r.qty);
+            if (!(q > 0)) {
+                errors.push(`Receptura ${i + 1} (${r.title || '?'}): wpisz ilo\u015b\u0107 produktu w kg`);
+                return;
+            }
+            r.lines.forEach((l) => {
+                const k = l.code.toLowerCase();
+                if (!map.has(k)) map.set(k, { code: l.code, name: l.name, kg: 0, per: {} });
+                const it = map.get(k);
+                it.kg += l.kg * q;
+                it.per[i] = (it.per[i] || 0) + l.kg; // kg surowca na 1 kg produktu, osobno dla ka\u017cdej receptury
+            });
+        });
+        return { items: [...map.values()], errors };
+    }
+
+    async function rcPlan(recipes, pickingId) {
+        const agg = rcAggregate(recipes);
+        if (agg.errors.length) return { errors: agg.errors };
+        const [pks, moves, prods] = await Promise.all([
+            rpcSearchRead('stock.picking', [['id', '=', pickingId]], ['state', 'picking_type_code', 'picking_type_id', 'location_id', 'location_dest_id', 'company_id']),
+            rpcSearchRead('stock.move', [['picking_id', '=', pickingId]], ['product_id', 'product_uom_qty', 'location_id', 'location_dest_id']),
+            rpcSearchRead('product.product', [['default_code', 'in', agg.items.map((x) => x.code)]], ['default_code', 'display_name', 'uom_id']),
+        ]);
+        const pk = pks[0];
+        if (!pk) return { errors: ['Nie znaleziono transferu - zapisz go i spr\u00f3buj ponownie'] };
+        if (!['internal', 'outgoing'].includes(pk.picking_type_code)) return { errors: ['Import receptur dzia\u0142a tylko w wydaniach i wewn\u0119trznych'] };
+        if (['done', 'cancel'].includes(pk.state)) return { errors: ['Transfer jest zatwierdzony lub anulowany'] };
+
+        const byCode = new Map();
+        prods.forEach((p) => {
+            const k = String(p.default_code || '').toLowerCase();
+            byCode.set(k, byCode.has(k) ? null : p); // null = niejednoznaczny
+        });
+        const errors = [];
+        const warnings = [];
+        const items = agg.items.map((it) => {
+            const p = byCode.get(it.code.toLowerCase());
+            if (p === undefined) {
+                errors.push(`Nie znaleziono surowca ${it.code} (${it.name}) w Odoo`);
+                return null;
+            }
+            if (p === null) {
+                errors.push(`Indeks ${it.code} jest niejednoznaczny (kilka produkt\u00f3w)`);
+                return null;
+            }
+            const u = String(p.uom_id ? p.uom_id[1] : '').trim().toLowerCase();
+            const factor = u === 'kg' ? 1 : u === 'g' ? 1000 : 0;
+            if (!factor) {
+                errors.push(`${it.code} ${it.name}: jednostka "${p.uom_id ? p.uom_id[1] : '?'}" nie jest obs\u0142ugiwana (tylko kg / g)`);
+                return null;
+            }
+            const odooName = mlParseName(p.display_name).name;
+            const a = rcNorm(it.name);
+            const b = rcNorm(odooName);
+            const note = [];
+            if (a !== b && !a.includes(b) && !b.includes(a)) note.push(`nazwa w Odoo: ${odooName}`);
+            const have = moves.filter((m) => m.product_id && m.product_id[0] === p.id).reduce((s, m) => s + (m.product_uom_qty || 0), 0);
+            if (have) note.push(`ju\u017c w wydaniu: ${rcFmt(have, 2)} ${p.uom_id[1]}`);
+            const withOver = it.kg * (1 + RC_OVERAGE);
+            const qtyKg = rcAmount(it.kg);
+            return {
+                code: it.code,
+                name: it.name,
+                productId: p.id,
+                productName: p.display_name,
+                uomId: p.uom_id[0],
+                need: it.kg,
+                per: it.per,
+                withOver,
+                qtyKg,
+                qty: +(qtyKg * factor).toFixed(4),
+                minHit: withOver < RC_MIN_KG,
+                note,
+            };
+        });
+        if (errors.length) return { errors };
+        recipes.forEach((r) => (r.warns || []).forEach((w) => warnings.push(`${r.title || 'receptura'}: ${w}`)));
+        const base = moves[0];
+        return {
+            pickingId,
+            pk,
+            items,
+            warnings,
+            srcId: (base && base.location_id && base.location_id[0]) || pk.location_id[0],
+            destId: (base && base.location_dest_id && base.location_dest_id[0]) || pk.location_dest_id[0],
+        };
+    }
+
+    // Tworzy pozycje (jedna transakcja) i potwierdza transfer, \u017ceby nie wr\u00f3ci\u0142 do "wersji roboczej"
+    async function rcApply(plan) {
+        const vals = plan.items.map((it) => ({
+            picking_id: plan.pickingId,
+            product_id: it.productId,
+            product_uom_qty: it.qty,
+            product_uom: it.uomId,
+            location_id: plan.srcId,
+            location_dest_id: plan.destId,
+            company_id: plan.pk.company_id ? plan.pk.company_id[0] : undefined,
+            picking_type_id: plan.pk.picking_type_id ? plan.pk.picking_type_id[0] : undefined,
+        }));
+        await rpcCall('stock.move', 'create', [vals]);
+        if (plan.pk.state === 'draft') return '';
+        try {
+            await rpcCall('stock.picking', 'action_confirm', [[plan.pickingId]]);
+        } catch (e) {
+            return 'Pozycje dodano, ale nie uda\u0142o si\u0119 potwierdzi\u0107 transferu: ' + (e && e.message ? e.message : e);
+        }
+        try {
+            await rpcCall('stock.picking', 'action_assign', [[plan.pickingId]]);
+        } catch (e) {
+            console.warn('[Odoo Pro] import receptur: rezerwacja nieudana', e);
+        }
+        return '';
+    }
+
+    const rcUnsaved = () => typeof mlSaveBtn === 'function' && !!mlSaveBtn();
+
+    function rcOpenOverlay() {
+        if (document.querySelector('.o_pro_rc_overlay')) return;
+        const st = { recipes: [], plan: null, collapsed: false };
+        const ov = document.createElement('div');
+        ov.className = 'o_pro_imp_overlay o_pro_rc_overlay';
+        ov.innerHTML =
+            '<div class="o_pro_imp_box o_pro_rc_box">' +
+            '<div class="o_pro_imp_title">Importuj receptury</div>' +
+            '<textarea class="o_pro_imp_text o_pro_rc_text" rows="4" placeholder="Wklej tu tabel\u0119 receptury (Ctrl+V)"></textarea>' +
+            '<div class="o_pro_rc_load"><button type="button" class="btn btn-secondary btn-sm o_pro_rc_loadbtn">Wczytaj wklejone</button></div>' +
+            '<div class="o_pro_rc_lh" hidden><button type="button" class="btn btn-link o_pro_rc_ltoggle"><i class="fa fa-chevron-down"></i> <span></span></button></div>' +
+            '<div class="o_pro_rc_list"></div>' +
+            '<pre class="o_pro_imp_msg"></pre>' +
+            '<div class="o_pro_rc_prev"></div>' +
+            '<div class="o_pro_imp_bar">' +
+            '<button type="button" class="btn btn-secondary o_pro_rc_cancel">Anuluj</button>' +
+            '<button type="button" class="btn btn-secondary o_pro_rc_check">Sprawd\u017a</button>' +
+            '<button type="button" class="btn btn-primary o_pro_rc_go" disabled>Dodaj do wydania</button>' +
+            '</div></div>';
+        document.body.appendChild(ov);
+        const $ = (s) => ov.querySelector(s);
+        const ta = $('.o_pro_rc_text');
+        const list = $('.o_pro_rc_list');
+        const lh = $('.o_pro_rc_lh');
+        const msg = $('.o_pro_imp_msg');
+        const prev = $('.o_pro_rc_prev');
+        const check = $('.o_pro_rc_check');
+        const go = $('.o_pro_rc_go');
+        ta.focus();
+
+        const say = (t, cls) => {
+            msg.className = 'o_pro_imp_msg' + (cls ? ' ' + cls : '');
+            msg.textContent = t || '';
+        };
+        const invalidate = () => {
+            st.plan = null;
+            go.disabled = true;
+            prev.innerHTML = '';
+        };
+        // nag\u0142\u00f3wek listy receptur: zwijanie / rozwijanie (po udanym sprawdzeniu lista zwija si\u0119 sama)
+        const updateHead = () => {
+            lh.hidden = !st.recipes.length;
+            list.hidden = st.collapsed || !st.recipes.length;
+            lh.querySelector('span').textContent = `Receptury (${st.recipes.length})`;
+            lh.querySelector('i').className = 'fa ' + (st.collapsed ? 'fa-chevron-right' : 'fa-chevron-down');
+        };
+        lh.querySelector('.o_pro_rc_ltoggle').addEventListener('click', () => {
+            st.collapsed = !st.collapsed;
+            updateHead();
+        });
+        const renderList = () => {
+            list.innerHTML = st.recipes
+                .map(
+                    (r, i) =>
+                        `<div class="o_pro_rc_card"><div class="o_pro_rc_ct">${rcEsc(r.title || 'Receptura ' + (i + 1))}` +
+                        `<div class="o_pro_rc_cs">Surowce aktywne: ${r.lines.length}, Surowce bazowe: ${r.base.length}</div></div>` +
+                        `<input class="form-control form-control-sm o_pro_rc_qty" data-i="${i}" inputmode="decimal" placeholder="ilo\u015b\u0107" value="${rcEsc(r.qty)}"> kg` +
+                        `<button type="button" class="btn btn-link btn-sm o_pro_rc_x" data-i="${i}" title="Usu\u0144 receptur\u0119">&times;</button></div>`
+                )
+                .join('');
+            updateHead();
+        };
+        const addFromText = () => {
+            if (!ta.value.trim()) return;
+            const r = rcParse(ta.value);
+            if (r.errors.length) {
+                say('Nie wczytano:\n' + r.errors.join('\n'), 'o_pro_imp_err');
+                return;
+            }
+            r.recipes.forEach((x) => st.recipes.push(x));
+            st.collapsed = false;
+            ta.value = '';
+            invalidate();
+            renderList();
+            say('');
+            const empty = [...list.querySelectorAll('.o_pro_rc_qty')].find((x) => !x.value);
+            if (empty) empty.focus();
+        };
+        ta.addEventListener('paste', () => setTimeout(addFromText, 0));
+        $('.o_pro_rc_loadbtn').addEventListener('click', addFromText);
+        list.addEventListener('input', (ev) => {
+            const t = ev.target.closest('.o_pro_rc_qty');
+            if (!t) return;
+            st.recipes[+t.dataset.i].qty = t.value;
+            updateHead();
+            invalidate();
+        });
+        list.addEventListener('click', (ev) => {
+            const x = ev.target.closest('.o_pro_rc_x');
+            if (!x) return;
+            st.recipes.splice(+x.dataset.i, 1);
+            invalidate();
+            renderList();
+        });
+
+        const close = () => ov.remove();
+        $('.o_pro_rc_cancel').addEventListener('click', close);
+        ov.addEventListener('keydown', (ev) => {
+            ev.stopPropagation(); // Enter / Esc nie mog\u0105 doj\u015b\u0107 do okna Odoo pod spodem
+            if (ev.key === 'Escape') close();
+        });
+
+        const renderPlan = (plan) => {
+            const sum = plan.items.reduce((s, it) => s + it.qtyKg, 0);
+            // kolumny z ilo\u015bci\u0105 na 1 kg [g] - po jednej na receptur\u0119 (surowiec w kilku recepturach ma wpisy w kilku kolumnach)
+            const cols = st.recipes.map((r, i) => ({ i, name: rcShort(r.title, i) }));
+            const hasNote = plan.items.some((it) => it.note.length);
+            const rows = plan.items
+                .slice()
+                .sort((a, b) => a.code.localeCompare(b.code, 'pl', { numeric: true }))
+                .map(
+                    (it) =>
+                        `<tr><td class="o_pro_rc_code">${rcEsc(it.code)}</td><td>${rcEsc(it.name)}</td>` +
+                        cols.map((c) => `<td class="n">${it.per[c.i] ? rcFmt(it.per[c.i] * 1000, 3) : '<span class="o_pro_rc_dash">&ndash;</span>'}</td>`).join('') +
+                        `<td class="n o_pro_rc_out">${rcFmt(it.qtyKg, 2)}</td>` +
+                        (hasNote ? `<td class="o_pro_rc_note o_pro_rc_warn">${rcEsc(it.note.join('; '))}</td>` : '') +
+                        '</tr>'
+                )
+                .join('');
+            prev.innerHTML =
+                '<table class="o_pro_rc_tbl"><thead><tr><th>Indeks</th><th>Surowiec</th>' +
+                cols.map((c) => `<th class="n">${rcEsc(c.name)}<small>g na 1 kg</small></th>`).join('') +
+                `<th class="n o_pro_rc_out">Do wydania<small>kg</small></th>${hasNote ? '<th class="o_pro_rc_notehead">Uwagi</th>' : ''}</tr></thead>` +
+                `<tbody>${rows}</tbody></table>` +
+                `<div class="o_pro_rc_sum">Pozycji do dodania: ${plan.items.length}, razem ${rcFmt(sum, 2)} kg</div>` +
+                (plan.warnings.length ? `<div class="o_pro_rc_warn">${plan.warnings.map(rcEsc).join('<br>')}</div>` : '');
+        };
+
+        check.addEventListener('click', async () => {
+            if (rcBusy) return;
+            invalidate();
+            if (!st.recipes.length) return say('Najpierw wklej receptury.', 'o_pro_imp_err');
+            const pid = getPickingId();
+            if (!pid) return say('Zapisz transfer i spr\u00f3buj ponownie.', 'o_pro_imp_err');
+            if (rcUnsaved()) return say('Formularz ma niezapisane zmiany - zapisz transfer i spr\u00f3buj ponownie.', 'o_pro_imp_err');
+            rcBusy = true;
+            say('Sprawdzanie...');
+            try {
+                const plan = await rcPlan(st.recipes, pid);
+                if (plan.errors) return say('Nic nie dodano:\n' + plan.errors.join('\n'), 'o_pro_imp_err');
+                st.plan = plan;
+                renderPlan(plan);
+                st.collapsed = true; // lista receptur zwija si\u0119 po sprawdzeniu - wi\u0119cej miejsca na tabel\u0119
+                updateHead();
+                say('');
+                go.disabled = false;
+            } catch (e) {
+                console.warn('[Odoo Pro] import receptur: sprawdzanie nieudane', e);
+                say('B\u0142\u0105d: ' + (e && e.message ? e.message : e), 'o_pro_imp_err');
+            } finally {
+                rcBusy = false;
+            }
+        });
+
+        go.addEventListener('click', async () => {
+            if (rcBusy || !st.plan) return;
+            if (rcUnsaved()) return say('Formularz ma niezapisane zmiany - zapisz transfer i spr\u00f3buj ponownie.', 'o_pro_imp_err');
+            rcBusy = true;
+            go.disabled = true;
+            check.disabled = true;
+            say('Dodawanie...');
+            try {
+                const warn = await rcApply(st.plan);
+                say(`Dodano pozycji: ${st.plan.items.length}.${warn ? '\n' + warn : ''} Od\u015bwie\u017canie...`, warn ? 'o_pro_imp_err' : 'o_pro_imp_ok');
+                pickFromCache.version++;
+                pickFromCache.fetchedAt = 0;
+                setTimeout(() => location.reload(), warn ? 2500 : 700);
+            } catch (e) {
+                console.warn('[Odoo Pro] import receptur nieudany', e);
+                say('B\u0142\u0105d, nic nie dodano: ' + (e && e.message ? e.message : e), 'o_pro_imp_err');
+                go.disabled = false;
+                check.disabled = false;
+            } finally {
+                rcBusy = false;
+            }
+        });
+    }
+
+    // typ i status transferu pobieramy sami (bez zale\u017cno\u015bci od cache "Skompletuj z"); od\u015bwie\u017cane co kilka sekund
+    const rcMeta = { pid: 0, code: '', state: '', at: 0, busy: false, failed: false };
+    function rcFetchMeta(pid) {
+        if (rcMeta.busy) return;
+        rcMeta.busy = true;
+        rpcSearchRead('stock.picking', [['id', '=', pid]], ['picking_type_code', 'state'])
+            .then((r) => {
+                rcMeta.pid = pid;
+                rcMeta.code = (r[0] && r[0].picking_type_code) || '';
+                rcMeta.state = (r[0] && r[0].state) || '';
+                rcMeta.failed = false;
+            })
+            .catch((e) => {
+                console.warn('[Odoo Pro] import receptur: nie pobrano typu transferu', e);
+                rcMeta.pid = pid;
+                rcMeta.failed = true; // link zostaje, a okno i tak sprawdza typ przed zapisem
+            })
+            .finally(() => {
+                rcMeta.at = Date.now();
+                rcMeta.busy = false;
+                setTimeout(scanRecipeImport, 0);
+            });
+    }
+
+    // link "Importuj receptury" w wierszu pod tabel\u0105 ruch\u00f3w (wydania i wewn\u0119trzne, nie zatwierdzone)
+    function scanRecipeImport() {
+        const pid = getPickingId();
+        const tds = [...document.querySelectorAll('div[name="move_ids"] td.o_field_x2many_list_row_add')];
+        if (!tds.length) return;
+        if (pid && (rcMeta.pid !== pid || Date.now() - rcMeta.at > 4000)) {
+            if (rcMeta.pid !== pid) {
+                rcMeta.code = '';
+                rcMeta.state = '';
+                rcMeta.failed = false;
+            }
+            rcFetchMeta(pid);
+        }
+        const ok =
+            !!pid &&
+            rcMeta.pid === pid &&
+            (rcMeta.failed || (['internal', 'outgoing'].includes(rcMeta.code) && !['done', 'cancel'].includes(rcMeta.state)));
+        tds.forEach((td) => {
+            const have = td.querySelector('.o_pro_rc_link');
+            if (!ok) {
+                if (have) have.remove();
+                return;
+            }
+            if (have) {
+                if (td.lastElementChild !== have) td.appendChild(have);
+                return;
+            }
+            const a = document.createElement('a');
+            a.href = '#';
+            a.setAttribute('role', 'button');
+            a.tabIndex = 0;
+            a.className = 'px-3 o_pro_rc_link';
+            a.textContent = 'Importuj receptury';
+            a.addEventListener('click', (ev) => {
+                ev.preventDefault();
+                ev.stopPropagation();
+                rcOpenOverlay();
+            });
+            td.appendChild(a);
+        });
+    }
+
     // ---- Okno "Szczeg\u00f3\u0142owe operacje": potwierdzenie przed usuni\u0119ciem pozycji (kosz) ----
     document.addEventListener(
         'click',
@@ -4850,6 +5541,21 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
     // Czy\u015bcimy go, gdy u\u017cytkownik jest na g\u0142\u00f3wnym widoku (bez breadcrumba "wstecz"), np. li\u015bcie produkt\u00f3w.
     const quantRedirected = new Set();
     let quantPendingUntil = 0;
+    // Cofni\u0119cie (strza\u0142ka urz\u0105dzenia / przycisk wstecz Odoo) z listy stan\u00f3w do formularza produktu:
+    // przez chwil\u0119 NIE przekierowujemy ponownie do stref magazynowych, inaczej nie da si\u0119 wyj\u015b\u0107 z produktu.
+    let quantBackUntil = 0;
+    function markQuantBack() {
+        quantBackUntil = Date.now() + 4000;
+        setQuantPending(false);
+    }
+    window.addEventListener('popstate', markQuantBack);
+    document.addEventListener(
+        'click',
+        (ev) => {
+            if (ev.target.closest && ev.target.closest('.o_back_button, .breadcrumb-item')) markQuantBack();
+        },
+        true
+    );
 
     function setQuantPending(on) {
         document.body.classList.toggle('o_pro_quant_pending', on);
@@ -4861,6 +5567,7 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
         const rec = ev.target.closest && ev.target.closest('.o_kanban_view.o_action article.o_kanban_record');
         if (!rec || !rec.querySelector('[name="is_favorite"]')) return;
         quantRedirected.clear();
+        quantBackUntil = 0;
         quantPendingUntil = Date.now() + 5000;
         document.body.classList.add('o_pro_quant_pending');
     }
@@ -4881,8 +5588,9 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
             '.o_form_view.o_action a[name="action_open_quants"]'
         );
         if (!link || link.closest('.modal')) {
+            // czy\u015bcimy dopiero, gdy faktycznie wida\u0107 list\u0119/kanban produkt\u00f3w (bez breadcrumba) - nie w trakcie \u0142adowania formularza
             if (
-                document.querySelector('.o_action') &&
+                document.querySelector('.o_kanban_view.o_action, .o_list_view.o_action') &&
                 !document.querySelector('.o_form_view.o_action') &&
                 !document.querySelector('.o_action .o_back_button')
             ) {
@@ -4893,6 +5601,7 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
         const key = location.pathname;
         if (quantRedirected.has(key)) return;
         quantRedirected.add(key);
+        if (Date.now() < quantBackUntil) return; // wr\u00f3cili\u015bmy tu cofni\u0119ciem - zostajemy na formularzu produktu
         link.click();
     }
 
@@ -5628,6 +6337,7 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
                 if (ml === my) mlDestPrefetch(my.moves);
                 mlBump(my);
                 if (ml === my) mlFixDraft(my);
+                if (ml === my) mlDropAutoCustomer(my);
                 // stany magazynowe pobieramy od razu dla wszystkich surowc\u00f3w, \u017ceby "Le\u017cy w magazynie" by\u0142o gotowe po rozwini\u0119ciu
                 if (ml === my) {
                     const need = [...new Set(my.moves.map((m) => m.productId))].filter((id) => {
@@ -5677,6 +6387,47 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
                 if (!mlSaveBtn() && ml === my) location.reload();
             }, 600);
         })();
+    }
+
+    // Partie oznaczone "(surowiec klienta)" Odoo rezerwuje samo (FEFO) - w wydaniach / wewn\u0119trznych nie mog\u0105 trafia\u0107 do linii
+    // automatycznie. Usuwamy takie linie (zdejmujemy rezerwacj\u0119), chyba \u017ce dodano je r\u0119cznie (mlAdd -> localStorage) albo ruch jest skompletowany.
+    const ML_CUST_KEEP_KEY = 'odooPro.custLotKeep';
+    const mlCustTried = new Set();
+    function mlCustKeepLoad() {
+        try { return new Set(JSON.parse(localStorage.getItem(ML_CUST_KEEP_KEY)) || []); } catch (e) { return new Set(); }
+    }
+    function mlCustKeepAdd(id) {
+        const s = mlCustKeepLoad();
+        s.add(id);
+        try { localStorage.setItem(ML_CUST_KEEP_KEY, JSON.stringify([...s].slice(-500))); } catch (e) { /* bez storage */ }
+    }
+    function mlDropAutoCustomer(my) {
+        if (!my.info || !['outgoing', 'internal'].includes(my.info.code)) return;
+        if (['done', 'cancel'].includes(my.info.state)) return;
+        const keep = mlCustKeepLoad();
+        const ids = [];
+        my.moves.forEach((m) => {
+            if (m.picked || m.state === 'done' || m.state === 'cancel') return;
+            m.lines.forEach((l) => {
+                if (isCustomerLot(l.lot) && !keep.has(l.id)) ids.push(l.id);
+            });
+        });
+        if (!ids.length) return;
+        const key = my.pickingId + ':' + ids.join(',');
+        if (mlCustTried.has(key)) return;
+        mlCustTried.add(key);
+        mlQueue(async () => {
+            try {
+                await rpcCall('stock.move.line', 'unlink', [ids]);
+            } catch (e) {
+                console.warn('[Odoo Pro] nie uda\u0142o si\u0119 zdj\u0105\u0107 rezerwacji partii klienta', e);
+                return;
+            }
+            my.loadedAt = 0;
+            my.nativeSig = '';
+            my.loading = false;
+            if (ml === my) mlLoad(my.pickingId);
+        });
     }
 
     // zmiana stanu + natychmiastowe przerysowanie (je\u015bli to aktualna lista)
@@ -5881,6 +6632,9 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
 
     function mlSortedQuants(list) {
         return mlUsableQuants(list).sort((a, b) => {
+            const ca = isCustomerLot(a.lot);
+            const cb = isCustomerLot(b.lot);
+            if (ca !== cb) return ca ? 1 : -1; // surowiec klienta zawsze na ko\u0144cu
             const x = a.expRaw || '9999';
             const y = b.expRaw || '9999';
             if (x !== y) return x < y ? -1 : 1;
@@ -5916,6 +6670,23 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
             return p.length > 1 ? 'NAW/' + p[p.length - 1] : name;
         }
         return shortLocation(name);
+    }
+    // "Le\u017cy w magazynie": rodzaj miejsca (kolor) i skr\u00f3cona nazwa; w nawa\u017calni miejscem jest sama data
+    function mlWhereKind(name, lot) {
+        const r = stockLocRank(name);
+        if (r === 4) return 'qt'; // kwarantanna zawsze na czerwono
+        if (isCustomerLot(lot)) return 'cust'; // surowiec klienta na fioletowo
+        return r === 0 ? 'wh' : r === 1 ? 'naw' : r === 2 ? 'baz' : r === 4 ? 'qt' : 'ot';
+    }
+    function mlWhereLoc(name) {
+        name = name || '';
+        if (stockLocRank(name) === 1) {
+            const m = name.match(/\d{2}\.\d{2}\.\d{4}/);
+            if (m) return m[0];
+            const p = name.split('/');
+            return p[p.length - 1];
+        }
+        return mlSrcLoc(name);
     }
     // transfer ko\u0144czy si\u0119 w magazynie WH
     function mlToWh() {
@@ -6239,13 +7010,18 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
             const more = ml.whereMore.has(m.id);
             const lim = more ? others.length : ML_WHERE_LIMIT;
             h += `<div class="o_pro_ml_where"><div class="o_pro_ml_where_hd">Le\u017cy w magazynie (${others.length})</div>`;
-            h += '<div class="o_pro_ml_where_row o_pro_ml_where_th"><span>Miejsce</span><span>Partia</span><span>Wa\u017cno\u015b\u0107</span><span>Ilo\u015b\u0107</span></div>';
+            h += '<div class="o_pro_ml_where_tbl">';
+            h += '<span class="th">Miejsce</span><span class="th">Partia</span><span class="th r">Wa\u017cno\u015b\u0107</span><span class="th r">Ilo\u015b\u0107</span>';
             others.slice(0, lim).forEach((x) => {
-                const exp = x.exp ? `<span class="${isExpiredRaw(x.expRaw) ? 'o_pro_ml_where_exp' : ''}">${mlEsc(x.exp)}</span>` : '<span>\u2014</span>';
+                const k = mlWhereKind(x.loc, x.lot);
+                const expCls = isExpiredRaw(x.expRaw) ? ' o_pro_ml_where_exp' : '';
+                const exp = x.exp ? `<span class="c nw${expCls}">${mlEsc(x.exp)}</span>` : '<span class="c nw">\u2014</span>';
                 h +=
-                    `<div class="o_pro_ml_where_row"><span>${mlEsc(mlSrcLoc(x.loc))}</span>` +
-                    `<span>${mlEsc(x.lot) || '\u2014'}</span>${exp}<span>${formatQty(x.quantity)} ${mlEsc(x.unit)}</span></div>`;
+                    `<span class="c pl ${k}">${mlEsc(mlWhereLoc(x.loc))}</span>` +
+                    `<span class="c lot" title="${mlEsc(x.lot)}">${mlEsc(x.lot) || '\u2014'}</span>${exp}` +
+                    `<span class="c r nw">${formatQty(x.quantity)} ${mlEsc(x.unit)}</span>`;
             });
+            h += '</div>';
             if (others.length > ML_WHERE_LIMIT) {
                 h +=
                     `<button type="button" class="o_pro_ml_where_more" data-act="wheremore" data-mv="${m.id}">` +
@@ -6741,6 +7517,7 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
             }
             let id = await rpcCall('stock.move.line', 'create', [vals]);
             if (Array.isArray(id)) id = id[0];
+            if (quant && isCustomerLot(quant.lot)) mlCustKeepAdd(id); // dodane r\u0119cznie - nie zdejmujemy
             const r = await rpcSearchRead('stock.move.line', [['id', '=', id]], ML_LINE_FIELDS);
             if (r[0]) m.lines.push(mlMakeLine(r[0]));
             my.err = '';
@@ -7024,7 +7801,16 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
         if (!act || !ml) return;
         const { m, l } = mlFind(t);
         if (!m) return;
-        if (act === 'pick') mlTogglePicked(m, t);
+        if (act === 'pick') {
+            mlTogglePicked(m, t);
+            if (t.checked && ml.open === m.id) {
+                if (t.blur) t.blur(); // aktywny input blokuje przerysowanie listy
+                mlToggle(m.id); // zaznaczone = skompletowane: zwijamy szczeg\u00f3\u0142y
+            } else if (t.checked && typeof dlIsOpen === 'function' && dlIsOpen(m.id)) {
+                if (t.blur) t.blur();
+                dlToggle(m.id); // desktop: to samo, rozwini\u0119cie trzyma dlOpenId
+            }
+        }
         else if (act === 'qty' && l) mlSetQty(m, l, t);
         else if (act === 'dest' && l) mlSetDest(m, l, t);
         else if (act === 'pkg' && l) mlSetPkg(m, l, t);
@@ -10842,6 +11628,7 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
         scanIssueRawFilter();
         scanDialogLotsPanel();
         scanImportButton();
+        scanRecipeImport();
     }
 
     function start() {
@@ -10883,6 +11670,7 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
             scanMobileList(); // synchronicznie: szkielet listy od razu, dane doci\u0105gaj\u0105 si\u0119 w tle
             scanDesktopLines(); // synchronicznie: pozycje pod wierszami bez migni\u0119cia
             scanHidePutInPack(); // synchronicznie: przycisk nie mignie przed ukryciem
+            scanRecipeImport(); // synchronicznie: link pod tabel\u0105 ruch\u00f3w bez migni\u0119cia
             scheduleScan();
         });
         observer.observe(document.body, { childList: true, subtree: true, characterData: true });

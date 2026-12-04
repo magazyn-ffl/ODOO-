@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Odoo+
 // @namespace    violentmonkey
-// @version      2.248
+// @version      2.250
 // @description  Odoo+
 // @match        https://staging-fluffy.perp.pl:8443/odoo/*
 // @grant        none
@@ -4970,7 +4970,24 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
         return '';
     }
 
-    const rcUnsaved = () => typeof mlSaveBtn === 'function' && !!mlSaveBtn();
+    // Nowy (jeszcze nie zapisany) transfer: formularz zapisujemy sami, dopiero wtedy da si\u0119 doda\u0107 ruchy
+    const rcIsNew = () => !!document.querySelector('.o_form_status_indicator_new_record');
+    const rcPid = () => (rcIsNew() ? 0 : getPickingId());
+    const rcSaveBtn = () => {
+        const ind = document.querySelector('.o_form_status_indicator_buttons');
+        return ind && !ind.classList.contains('invisible') ? ind.querySelector('.o_form_button_save') : null;
+    };
+    async function rcSaveForm() {
+        const btn = rcSaveBtn();
+        if (btn) btn.click();
+        const t0 = Date.now();
+        while (Date.now() - t0 < 10000) {
+            if (!btn && rcPid()) return rcPid();
+            await new Promise((r) => setTimeout(r, 200));
+            if (rcPid() && !rcSaveBtn()) return rcPid();
+        }
+        return 0;
+    }
 
     function rcOpenOverlay() {
         if (document.querySelector('.o_pro_rc_overlay')) return;
@@ -5104,12 +5121,16 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
             if (rcBusy) return;
             invalidate();
             if (!st.recipes.length) return say('Najpierw wklej receptury.', 'o_pro_imp_err');
-            const pid = getPickingId();
-            if (!pid) return say('Zapisz transfer i spr\u00f3buj ponownie.', 'o_pro_imp_err');
-            if (rcUnsaved()) return say('Formularz ma niezapisane zmiany - zapisz transfer i spr\u00f3buj ponownie.', 'o_pro_imp_err');
             rcBusy = true;
             say('Sprawdzanie...');
             try {
+                let pid = rcPid();
+                if (!pid || rcSaveBtn()) {
+                    say('Zapisywanie transferu...');
+                    pid = await rcSaveForm();
+                    if (!pid) return say('Nie uda\u0142o si\u0119 zapisa\u0107 transferu - zapisz go r\u0119cznie i spr\u00f3buj ponownie.', 'o_pro_imp_err');
+                    say('Sprawdzanie...');
+                }
                 const plan = await rcPlan(st.recipes, pid);
                 if (plan.errors) return say('Nic nie dodano:\n' + plan.errors.join('\n'), 'o_pro_imp_err');
                 st.plan = plan;
@@ -5128,7 +5149,7 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
 
         go.addEventListener('click', async () => {
             if (rcBusy || !st.plan) return;
-            if (rcUnsaved()) return say('Formularz ma niezapisane zmiany - zapisz transfer i spr\u00f3buj ponownie.', 'o_pro_imp_err');
+            if (rcSaveBtn()) return say('Formularz ma niezapisane zmiany - kliknij Sprawd\u017a ponownie.', 'o_pro_imp_err');
             rcBusy = true;
             go.disabled = true;
             check.disabled = true;
@@ -5176,21 +5197,28 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
 
     // link "Importuj receptury" w wierszu pod tabel\u0105 ruch\u00f3w (wydania i wewn\u0119trzne, nie zatwierdzone)
     function scanRecipeImport() {
-        const pid = getPickingId();
         const tds = [...document.querySelectorAll('div[name="move_ids"] td.o_field_x2many_list_row_add')];
         if (!tds.length) return;
-        if (pid && (rcMeta.pid !== pid || Date.now() - rcMeta.at > 4000)) {
-            if (rcMeta.pid !== pid) {
-                rcMeta.code = '';
-                rcMeta.state = '';
-                rcMeta.failed = false;
+        let ok;
+        if (rcIsNew()) {
+            // nowy transfer: typ z pola na formularzu (np. <span raw-value="internal">), zapis nast\u0105pi przy sprawdzaniu
+            const el = document.querySelector('div[name="picking_type_code"] [raw-value]');
+            ok = !!el && ['internal', 'outgoing'].includes(el.getAttribute('raw-value'));
+        } else {
+            const pid = getPickingId();
+            if (pid && (rcMeta.pid !== pid || Date.now() - rcMeta.at > 4000)) {
+                if (rcMeta.pid !== pid) {
+                    rcMeta.code = '';
+                    rcMeta.state = '';
+                    rcMeta.failed = false;
+                }
+                rcFetchMeta(pid);
             }
-            rcFetchMeta(pid);
+            ok =
+                !!pid &&
+                rcMeta.pid === pid &&
+                (rcMeta.failed || (['internal', 'outgoing'].includes(rcMeta.code) && !['done', 'cancel'].includes(rcMeta.state)));
         }
-        const ok =
-            !!pid &&
-            rcMeta.pid === pid &&
-            (rcMeta.failed || (['internal', 'outgoing'].includes(rcMeta.code) && !['done', 'cancel'].includes(rcMeta.state)));
         tds.forEach((td) => {
             const have = td.querySelector('.o_pro_rc_link');
             if (!ok) {
@@ -5205,7 +5233,7 @@ body.o_pro_qv .o_inventory_report_list_view .o_pro_qv_hidecol {
             a.href = '#';
             a.setAttribute('role', 'button');
             a.tabIndex = 0;
-            a.className = 'px-3 o_pro_rc_link';
+            a.className = 'pe-3 o_pro_rc_link'; // bez lewego paddingu: odst\u0119p robi ju\u017c prawy padding "Przenie\u015b paczk\u0119"
             a.textContent = 'Importuj receptury';
             a.addEventListener('click', (ev) => {
                 ev.preventDefault();
